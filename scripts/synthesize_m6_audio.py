@@ -40,6 +40,12 @@ def mix_note(output, start, duration, note, gain, voice="bell", drift=0.0):
                 sin(phase) * exp(-4.0 * progress)
                 + 0.20 * sin(phase * 3.0) * exp(-11.0 * progress)
             )
+        elif voice == "reed":
+            sample = (
+                sin(phase + 0.18 * sin(TAU * 5.2 * t))
+                + 0.24 * sin(phase * 2.0) * exp(-2.4 * progress)
+                + 0.12 * sin(phase * 3.0) * exp(-5.0 * progress)
+            ) * exp(-1.55 * progress)
         else:
             envelope *= min(1.0, t / 0.075, (duration - t) / 0.09)
             sample = 0.86 * sin(phase) + 0.14 * sin(phase * 2.0)
@@ -93,27 +99,48 @@ def grove_loop():
 
 
 def boss_loop():
-    beat = 0.43
-    output = silence(8 * 4 * beat)
-    phrases = [
-        (50, (62, 65, 69, 74)),
-        (46, (58, 62, 65, 70)),
-        (48, (60, 64, 67, 72)),
-        (45, (57, 62, 64, 69)),
-        (50, (62, 64, 69, 74)),
-        (53, (65, 69, 72, 77)),
-        (48, (60, 64, 67, 72)),
-        (45, (57, 62, 64, 69)),
-    ]
-    for bar, (root, theme) in enumerate(phrases):
+    beat = 60.0 / 136.0
+    hook = (74, 74, 77, 74, 69, 72, 69)
+    answer = (74, 74, 77, 79, 77, 76, 72)
+    turn = (74, 74, 77, 76, 73, 76, 69)
+    lift = (79, 79, 82, 79, 74, 77, 74)
+    bridge = (77, 77, 81, 79, 76, 79, 72)
+    pickup = (74, 74, 77, 76, 73, 69, 73)
+    # Root and open-voiced chord tones, followed by one bar of the reed motif.
+    home = (38, 57, 65)
+    flat_six = (46, 58, 65)
+    four = (43, 58, 62)
+    flat_seven = (48, 55, 64)
+    dominant = (45, 57, 64)
+    phrases = (
+        (home, hook), (flat_six, hook), (four, answer), (dominant, turn),
+        (home, hook), (flat_six, hook), (flat_seven, answer), (dominant, turn),
+        (four, lift), (flat_six, lift), (flat_seven, bridge), (dominant, turn),
+        (home, hook), (flat_six, answer), (flat_seven, hook), (dominant, pickup),
+    )
+    output = silence(len(phrases) * 4 * beat)
+    # The short-short-long accent repeats against the straight drum pulse.
+    rhythm = (
+        (0.00, 0.31, 0.050), (0.50, 0.20, 0.035), (0.75, 0.57, 0.052),
+        (1.50, 0.37, 0.044), (2.25, 0.31, 0.048), (2.75, 0.53, 0.042),
+        (3.50, 0.31, 0.040),
+    )
+    for bar, ((root, chord_low, chord_high), tune) in enumerate(phrases):
         offset = bar * 4 * beat
-        for step in (0, 1.5, 2, 3.5):
-            gain = 0.084 if step == 0 or step == 2 else 0.046
-            mix_note(output, offset + step * beat, beat * 0.46, root, gain, "wood")
-        for pulse, pitch in zip((0.28, 1.08, 2.25, 3.18), theme):
-            mix_note(output, offset + pulse * beat, beat * 0.72, pitch, 0.051, "wood")
-        mix_note(output, offset + beat * 1.1, beat * 2.45, theme[1], 0.025, "soft")
-        mix_air(output, offset + beat * 3.43, beat * 0.25, 0.046, bar)
+        for pulse, pitch, gain in ((0, root, 0.060), (1.25, root + 12, 0.039),
+                                   (2, root, 0.051), (3.25, root + 7, 0.037)):
+            mix_note(output, offset + pulse * beat, beat * 0.56, pitch, gain, "wood")
+        for (pulse, duration, gain), pitch in zip(rhythm, tune):
+            mix_note(output, offset + pulse * beat, duration * beat, pitch, gain, "reed")
+        for pulse, pitch in ((1, chord_low), (3, chord_high)):
+            mix_note(output, offset + pulse * beat, beat * 0.38, pitch, 0.024, "wood")
+            mix_air(output, offset + pulse * beat, 0.085, 0.077, bar * 8 + pulse)
+        for pulse, gain in ((0, 0.049), (2.0, 0.041), (3.75, 0.024)):
+            mix_note(output, offset + pulse * beat, 0.108, 40, gain, "wood", -0.42)
+        for tap in range(4):
+            mix_air(output, offset + (tap + 0.5) * beat, 0.062, 0.038, bar * 8 + 4 + tap)
+        if 8 <= bar < 12:
+            mix_note(output, offset + 3.23 * beat, beat * 0.29, tune[3] - 12, 0.021, "bell")
     return finish_loop(output)
 
 

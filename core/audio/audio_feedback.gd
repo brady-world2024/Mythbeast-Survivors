@@ -102,7 +102,7 @@ func play_cue(cue: StringName) -> bool:
 	if not CUE_PROFILES.has(cue):
 		return false
 	if cue == &"boss_intro":
-		set_mood(&"boss")
+		set_mood(&"boss", true)
 	elif cue == &"victory" or cue == &"game_over":
 		_duck_for_results()
 	if not _enabled or _backgrounded:

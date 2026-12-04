@@ -14,6 +14,7 @@ var elapsed := 0.0
 var wave_index := -1
 var intro_remaining := 0.0
 var enemies_defeated := 0
+var elites_defeated := 0
 var boss_defeated := false
 
 var _level: LevelDefinition
@@ -55,9 +56,10 @@ func begin_boss() -> bool:
 	return true
 
 
-func record_enemy_defeat() -> void:
+func record_enemy_defeat(elite := false) -> void:
 	if phase == Phase.SURVIVAL:
 		enemies_defeated += 1
+		elites_defeated += int(elite)
 
 
 func finish(won: bool) -> bool:

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://data/definitions/ability_definition.gd" id="1_definition"]
+[ext_resource type="Texture2D" path="res://assets/abilities/meteor_bloom.svg" id="2_icon"]
+[ext_resource type="Script" path="res://features/abilities/meteor_bloom.gd" id="3_effect"]
+
+[resource]
+script = ExtResource("1_definition")
+id = &"meteor_bloom"
+display_name = "Meteor Bloom"
+description = "Call down a falling star on the densest nearby cluster."
+category = "Automatic"
+icon = ExtResource("2_icon")
+effect_script = ExtResource("3_effect")
+max_rank = 5
+rank_values = Array[Dictionary]([{"damage": 24, "radius": 65, "interval": 7.5}, {"damage": 29, "radius": 68, "interval": 7.3}, {"damage": 34, "radius": 73, "interval": 7}, {"damage": 39, "radius": 78, "interval": 6.6}, {"damage": 45, "radius": 83, "interval": 6.1}])
+limits = {"cast_range": 275, "warning_duration": 0.6, "max_active_impacts": 1}
+rank_detail_template = "{damage} damage · {radius} area · {interval}s cooldown"

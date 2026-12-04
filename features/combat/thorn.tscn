@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/combat/thorn.gd" id="1_thorn"]
+
+[sub_resource type="CircleShape2D" id="ThornShape"]
+radius = 5.5
+
+[node name="Thorn" type="CharacterBody2D" groups=["thorn_projectiles"]]
+z_index = 2
+collision_layer = 8
+collision_mask = 5
+motion_mode = 1
+script = ExtResource("1_thorn")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("ThornShape")

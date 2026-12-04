@@ -2,6 +2,8 @@ extends Node2D
 ## The hero's ability ranks, derived stats, and automatic effects for this run.
 
 const AbilityDefinition = preload("res://data/definitions/ability_definition.gd")
+const EvolutionDefinition = preload("res://data/definitions/evolution_definition.gd")
+const AbilityEffect = preload("res://features/abilities/ability_effect.gd")
 const WeaponDefinition = preload("res://data/definitions/weapon_definition.gd")
 const Health = preload("res://features/combat/health.gd")
 const Targets = preload("res://features/combat/combat_targets.gd")
@@ -19,6 +21,7 @@ const CHAIN_DURATION := 0.24
 const GAIN_DURATION := 0.55
 const AURA_PULSE_DURATION := 0.27
 const SHIELD_DURATION := 0.24
+const RETALIATION_PULSE_DURATION := 0.32
 
 @export var catalog: Array[AbilityDefinition] = [
 	preload("res://data/abilities/arcane_bolt.tres"),
@@ -27,19 +30,41 @@ const SHIELD_DURATION := 0.24
 	preload("res://data/abilities/frost_touch.tres"),
 	preload("res://data/abilities/swift_steps.tres"),
 	preload("res://data/abilities/iron_guard.tres"),
+	preload("res://data/abilities/spirit_blades.tres"),
+	preload("res://data/abilities/meteor_bloom.tres"),
+	preload("res://data/abilities/thorn_volley.tres"),
+	preload("res://data/abilities/healing_sprite.tres"),
+]
+@export_range(1, 99) var base_ability_capacity := 6
+@export_range(0, 99) var evolution_capacity := 2
+@export var evolution_catalog: Array[EvolutionDefinition] = [
+	preload("res://data/evolutions/frozen_storm.tres"),
+	preload("res://data/evolutions/inferno_barrier.tres"),
 ]
 
 @onready var _hero: CharacterBody2D = get_parent()
 @onready var _health: Health = _hero.get_node("Health")
 
 var bolt: WeaponDefinition
+var projectile_parent: Node2D:
+	set(parent):
+		projectile_parent = parent
+		for effect in _effects.values():
+			effect.projectile_parent = parent
 
 var _definitions: Dictionary[StringName, AbilityDefinition] = {}
 var _ranks: Dictionary[StringName, int] = {}
+var _evolutions: Dictionary[StringName, EvolutionDefinition] = {}
+var _effects: Dictionary[StringName, AbilityEffect] = {}
+var _stopped := false
 var _base_weapon: WeaponDefinition
 var _magic_multiplier := 1.0
+var _run_magic_bonuses: Dictionary[StringName, float] = {}
+var _run_magic_multiplier := 1.0
 var _aura_cooldown := 0.0
 var _aura_pulse := 0.0
+var _retaliation_cooldown := 0.0
+var _retaliation_pulse := 0.0
 var _chain_points := PackedVector2Array()
 var _chain_remaining := 0.0
 var _gain_color := Color.WHITE
@@ -55,7 +80,8 @@ func _ready() -> void:
 		_definitions[definition.id] = definition
 		if definition.available:
 			_ranks[definition.id] = clampi(definition.starting_rank, 0, _max_rank(definition))
-	_health.depleted.connect(_clear_effects)
+	_health.depleted.connect(stop)
+	_health.damaged.connect(_retaliate)
 	_update_processing()
 
 
@@ -63,6 +89,9 @@ func set_base_weapon(weapon: WeaponDefinition, magic_multiplier: float = 1.0) ->
 	_base_weapon = weapon
 	_magic_multiplier = magic_multiplier
 	_refresh_bolt()
+	for definition in _definitions.values():
+		if rank_of(definition.id) > 0:
+			_sync_effect(definition)
 	_update_processing()
 
 
@@ -76,13 +105,17 @@ func rank_of(id: StringName) -> int:
 
 func can_upgrade(id: StringName) -> bool:
 	var definition := definition_for(id)
-	return definition != null and definition.available and rank_of(id) < _max_rank(definition)
+	if not is_active() or definition == null or not definition.available:
+		return false
+	var rank := rank_of(id)
+	return rank < _max_rank(definition) and (rank > 0 or _owned_count() < base_ability_capacity)
 
 
 func apply_upgrade(id: StringName) -> bool:
 	if not can_upgrade(id):
 		return false
 	_ranks[id] = rank_of(id) + 1
+	_sync_effect(definition_for(id))
 	match id:
 		ARCANE_BOLT:
 			_refresh_bolt()
@@ -96,10 +129,73 @@ func apply_upgrade(id: StringName) -> bool:
 
 
 func roll_choices(rng: RandomNumberGenerator, count: int = 3) -> Array[AbilityDefinition]:
+	return _sample_choices(_base_choices(), rng, count)
+
+
+func roll_upgrade_choices(rng: RandomNumberGenerator, count: int = 3) -> Array[AbilityDefinition]:
+	var choices := _base_choices()
+	var seen: Dictionary[StringName, bool] = {}
+	for evolution in evolution_catalog:
+		if _can_evolve(evolution) and not seen.has(evolution.id):
+			choices.append(evolution)
+			seen[evolution.id] = true
+	return _sample_choices(choices, rng, count)
+
+
+func can_evolve(id: StringName) -> bool:
+	return _can_evolve(_evolution_definition(id))
+
+
+func has_evolution(id: StringName) -> bool:
+	return _evolutions.has(id)
+
+
+func apply_evolution(id: StringName) -> bool:
+	var evolution := _evolution_definition(id)
+	if not _can_evolve(evolution):
+		return false
+	_evolutions[id] = evolution
+	_show_gain(Color("#f5c471"))
+	_update_processing()
+	queue_redraw()
+	return true
+
+
+func _evolution_definition(id: StringName) -> EvolutionDefinition:
+	for evolution in evolution_catalog:
+		if evolution != null and evolution.id == id:
+			return evolution
+	return null
+
+
+func _evolution_for(ability_id: StringName) -> EvolutionDefinition:
+	for evolution in _evolutions.values():
+		if evolution.enhanced_ability == ability_id:
+			return evolution
+	return null
+
+
+func _can_evolve(evolution: EvolutionDefinition) -> bool:
+	if not is_active() or evolution == null or not evolution.available or evolution.id == &"" \
+			or evolution.prerequisites.is_empty() or _definitions.has(evolution.id) \
+			or not _definitions.has(evolution.enhanced_ability) or _evolutions.size() >= evolution_capacity \
+			or has_evolution(evolution.id) or _evolution_for(evolution.enhanced_ability) != null:
+		return false
+	for required_id in evolution.prerequisites:
+		if rank_of(required_id) < maxi(1, int(evolution.prerequisites[required_id])):
+			return false
+	return true
+
+
+func _base_choices() -> Array[AbilityDefinition]:
 	var choices: Array[AbilityDefinition] = []
 	for definition: AbilityDefinition in _definitions.values():
 		if can_upgrade(definition.id):
 			choices.append(definition)
+	return choices
+
+
+func _sample_choices(choices: Array[AbilityDefinition], rng: RandomNumberGenerator, count: int) -> Array[AbilityDefinition]:
 	choices.sort_custom(func(left: AbilityDefinition, right: AbilityDefinition) -> bool:
 		return String(left.id) < String(right.id)
 	)
@@ -111,6 +207,50 @@ func roll_choices(rng: RandomNumberGenerator, count: int = 3) -> Array[AbilityDe
 		choices[pick] = original
 	choices.resize(offer_count)
 	return choices
+
+
+func is_active() -> bool:
+	return not _stopped and _health.is_alive()
+
+
+func magic_damage(base_damage: float) -> int:
+	return maxi(0, roundi(base_damage * _magic_multiplier * _run_magic_multiplier))
+
+
+func set_run_magic_bonus(source: StringName, bonus: float) -> bool:
+	if not is_active() or source.is_empty() or not is_finite(bonus) or bonus < 0.0:
+		return false
+	if bonus == 0.0:
+		_run_magic_bonuses.erase(source)
+	else:
+		_run_magic_bonuses[source] = bonus
+	_run_magic_multiplier = 1.0
+	for value in _run_magic_bonuses.values():
+		_run_magic_multiplier += value
+	_refresh_bolt()
+	return true
+
+
+func clear_transient_effects() -> void:
+	for effect in _effects.values():
+		effect.clear_transient()
+	_clear_effects()
+
+
+func stop() -> void:
+	if _stopped:
+		return
+	_stopped = true
+	_run_magic_bonuses.clear()
+	_run_magic_multiplier = 1.0
+	_refresh_bolt()
+	clear_transient_effects()
+	for effect in _effects.values():
+		effect.hide()
+		effect.set_physics_process(false)
+		effect.queue_free()
+	_effects.clear()
+	_evolutions.clear()
 
 
 func movement_speed(base_speed: float) -> float:
@@ -134,13 +274,9 @@ func play_guard_block() -> void:
 
 
 func on_bolt_hit(enemy: Node2D, origin: Vector2, bolt_damage: int) -> void:
-	if not _health.is_alive():
+	if not is_active():
 		return
-	if rank_of(FROST_TOUCH) > 0 and Targets.living_health(enemy) != null and enemy.has_method(&"apply_slow"):
-		var slow := _value(FROST_TOUCH, "slow_percent") * 0.01
-		var duration := _value(FROST_TOUCH, "duration")
-		var minimum_speed := _limit(FROST_TOUCH, "minimum_speed_percent", 40.0) * 0.01
-		enemy.call(&"apply_slow", slow, duration, minimum_speed)
+	if _apply_frost(enemy):
 		Feedback.sound(self, &"frost")
 	if rank_of(CHAIN_LIGHTNING) > 0:
 		_chain(origin, enemy, bolt_damage)
@@ -148,12 +284,14 @@ func on_bolt_hit(enemy: Node2D, origin: Vector2, bolt_damage: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	var had_accent := _chain_remaining > 0.0 or _gain_remaining > 0.0 \
-		or _shield_remaining > 0.0 or _aura_pulse > 0.0
+		or _shield_remaining > 0.0 or _aura_pulse > 0.0 or _retaliation_pulse > 0.0
 	var previous_wind := _wind
 	_chain_remaining = move_toward(_chain_remaining, 0.0, delta)
 	_gain_remaining = move_toward(_gain_remaining, 0.0, delta)
 	_shield_remaining = move_toward(_shield_remaining, 0.0, delta)
 	_aura_pulse = move_toward(_aura_pulse, 0.0, delta)
+	_retaliation_cooldown = move_toward(_retaliation_cooldown, 0.0, delta)
+	_retaliation_pulse = move_toward(_retaliation_pulse, 0.0, delta)
 	if _show_wind():
 		_wind = _wind.move_toward((_hero.velocity / 240.0).limit_length(), delta * 10.0)
 	if rank_of(FLAME_AURA) > 0:
@@ -170,17 +308,29 @@ func _refresh_bolt() -> void:
 		bolt = null
 		return
 	bolt = _base_weapon.duplicate() as WeaponDefinition
-	bolt.damage = maxi(1, roundi((_base_weapon.damage + _value(ARCANE_BOLT, "damage_bonus")) * _magic_multiplier))
+	bolt.damage = maxi(1, magic_damage(_base_weapon.damage + _value(ARCANE_BOLT, "damage_bonus")))
 	var floor_interval := minf(_base_weapon.attack_interval, _limit(ARCANE_BOLT, "minimum_interval", 0.25))
 	var cooldown_scale := 1.0 - _value(ARCANE_BOLT, "cooldown_percent") * 0.01
 	bolt.attack_interval = maxf(floor_interval, _base_weapon.attack_interval * cooldown_scale)
+
+
+func _apply_frost(enemy: Node2D) -> bool:
+	if rank_of(FROST_TOUCH) == 0 or Targets.living_health(enemy) == null or not enemy.has_method(&"apply_slow"):
+		return false
+	var slow := _value(FROST_TOUCH, "slow_percent") * 0.01
+	var duration := _value(FROST_TOUCH, "duration")
+	var minimum_speed := _limit(FROST_TOUCH, "minimum_speed_percent", 40.0) * 0.01
+	enemy.call(&"apply_slow", slow, duration, minimum_speed)
+	return true
 
 
 func _chain(origin: Vector2, first_enemy: Node2D, bolt_damage: int) -> void:
 	var candidates := get_tree().get_nodes_in_group(ENEMIES)
 	var visited: Array[Node2D] = [first_enemy]
 	var points := PackedVector2Array([origin])
-	var damage := maxi(1, roundi(float(bolt_damage) * _value(CHAIN_LIGHTNING, "damage_percent") * 0.01))
+	var evolution := _evolution_for(CHAIN_LIGHTNING)
+	var bonus := evolution.damage_multiplier if evolution != null else 1.0
+	var damage := maxi(1, roundi(float(bolt_damage) * _value(CHAIN_LIGHTNING, "damage_percent") * 0.01 * bonus))
 	var radius := _value(CHAIN_LIGHTNING, "range")
 	for jump in range(roundi(_value(CHAIN_LIGHTNING, "targets"))):
 		var enemy := Targets.nearest(candidates, points[-1], radius, visited)
@@ -189,6 +339,8 @@ func _chain(origin: Vector2, first_enemy: Node2D, bolt_damage: int) -> void:
 		visited.append(enemy)
 		points.append(enemy.global_position)
 		Targets.living_health(enemy).damage(damage)
+		if evolution != null and evolution.slow_chain_targets:
+			_apply_frost(enemy)
 	if points.size() > 1:
 		_chain_points = points
 		_chain_remaining = CHAIN_DURATION
@@ -200,17 +352,31 @@ func _chain(origin: Vector2, first_enemy: Node2D, bolt_damage: int) -> void:
 func _pulse_aura() -> void:
 	_aura_cooldown = maxf(0.05, _value(FLAME_AURA, "interval", 1.0))
 	_aura_pulse = AURA_PULSE_DURATION
-	var radius := _value(FLAME_AURA, "radius")
-	var damage := roundi(_value(FLAME_AURA, "damage") * _magic_multiplier)
-	var landed := false
-	for candidate in get_tree().get_nodes_in_group(ENEMIES):
-		var enemy := candidate as Node2D
-		var health := Targets.living_health(enemy)
-		if health != null and global_position.distance_squared_to(enemy.global_position) <= radius * radius:
-			health.damage(damage)
-			landed = true
-	if landed:
+	var evolution := _evolution_for(FLAME_AURA)
+	var damage_scale := evolution.damage_multiplier if evolution != null else 1.0
+	var radius := _aura_radius(evolution)
+	var damage := magic_damage(_value(FLAME_AURA, "damage") * damage_scale)
+	if Targets.damage_area(get_tree().get_nodes_in_group(ENEMIES), global_position, radius, damage) > 0:
 		Feedback.sound(self, &"flame")
+
+
+func _retaliate(_applied_damage: int) -> void:
+	if not is_active() or get_tree().paused or _retaliation_cooldown > 0.0:
+		return
+	var evolution := _evolution_for(FLAME_AURA)
+	if evolution == null or evolution.retaliation_damage <= 0.0:
+		return
+	_retaliation_cooldown = maxf(0.05, evolution.retaliation_interval)
+	_retaliation_pulse = RETALIATION_PULSE_DURATION
+	var damage := magic_damage(evolution.retaliation_damage)
+	Targets.damage_area(get_tree().get_nodes_in_group(ENEMIES), global_position, evolution.retaliation_radius, damage)
+	Feedback.sound(self, &"flame")
+	queue_redraw()
+
+
+func _aura_radius(evolution: EvolutionDefinition) -> float:
+	var scale_factor := evolution.radius_multiplier if evolution != null else 1.0
+	return _value(FLAME_AURA, "radius") * scale_factor
 
 
 func _show_gain(color: Color) -> void:
@@ -225,19 +391,45 @@ func _clear_effects() -> void:
 	_shield_remaining = 0.0
 	_wind = Vector2.ZERO
 	_aura_pulse = 0.0
+	_retaliation_pulse = 0.0
 	_update_processing()
 	queue_redraw()
 
 
 func _update_processing() -> void:
 	set_physics_process(
-		_health.is_alive() and (rank_of(FLAME_AURA) > 0 or _chain_remaining > 0.0
+		is_active() and (rank_of(FLAME_AURA) > 0 or _chain_remaining > 0.0
 			or _gain_remaining > 0.0 or _shield_remaining > 0.0 or _show_wind())
 	)
 
 
 func _show_wind() -> bool:
 	return not Comfort.reduced_effects and rank_of(SWIFT_STEPS) > 0
+
+
+func _owned_count() -> int:
+	var count := 0
+	for rank in _ranks.values():
+		if rank > 0:
+			count += 1
+	return count
+
+
+func _sync_effect(definition: AbilityDefinition) -> void:
+	if _stopped or definition.effect_script == null:
+		return
+	var effect := _effects.get(definition.id) as AbilityEffect
+	if effect == null:
+		effect = definition.effect_script.new() as AbilityEffect
+		if effect == null:
+			push_error("Ability effect must extend AbilityEffect: %s" % definition.id)
+			return
+		effect.name = String(definition.id).to_pascal_case()
+		effect.configure(definition, _health, magic_damage)
+		effect.projectile_parent = projectile_parent
+		_effects[definition.id] = effect
+		add_child(effect)
+	effect.set_rank(rank_of(definition.id))
 
 
 func _max_rank(definition: AbilityDefinition) -> int:
@@ -255,7 +447,7 @@ func _limit(id: StringName, property: String, fallback: float) -> float:
 
 
 func _draw() -> void:
-	if _health == null or not _health.is_alive():
+	if _health == null or not is_active():
 		return
 	if rank_of(FLAME_AURA) > 0:
 		_draw_aura()
@@ -270,9 +462,16 @@ func _draw() -> void:
 
 
 func _draw_aura() -> void:
-	var radius := _value(FLAME_AURA, "radius")
+	var evolution := _evolution_for(FLAME_AURA)
+	var radius := _aura_radius(evolution)
 	var pulse := _aura_pulse / AURA_PULSE_DURATION
 	draw_arc(Vector2.ZERO, radius - 1.0, 0.0, TAU, 48, Color(1.0, 0.85, 0.43, 0.37 + 0.4 * pulse), 2.0, true)
+	if evolution != null:
+		draw_arc(Vector2.ZERO, radius - 7.0, 0.0, TAU, 48, Color(1.0, 0.76, 0.40, 0.55), 2.5, true)
+		if _retaliation_pulse > 0.0:
+			var fade := _retaliation_pulse / RETALIATION_PULSE_DURATION
+			var wave_radius := lerpf(evolution.retaliation_radius, 26.0, fade)
+			draw_arc(Vector2.ZERO, wave_radius, 0.0, TAU, 36, Color(1.0, 0.80, 0.45, fade), 5.0, true)
 	if Comfort.reduced_effects:
 		return
 	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(1.0, 0.53, 0.22, 0.18 + 0.33 * pulse), 6.0, true)
@@ -284,6 +483,8 @@ func _draw_aura() -> void:
 
 
 func _draw_chain() -> void:
+	var frozen := _evolution_for(CHAIN_LIGHTNING) != null
+	var arc_color := Color("#a8edff") if frozen else Color("#c9e0ff")
 	var fade := _chain_remaining / CHAIN_DURATION
 	for index in range(_chain_points.size() - 1):
 		var start := to_local(_chain_points[index]) + Vector2(0.0, -28.0)
@@ -293,7 +494,11 @@ func _draw_chain() -> void:
 		if not Comfort.reduced_effects:
 			draw_polyline(path, Color(0.44, 0.47, 1.0, 0.34 * fade), 8.0, true)
 			draw_line(end - Vector2(0, 8), end + Vector2(0, 8), Color(0.82, 0.9, 1.0, fade), 2.0, true)
-		draw_polyline(path, Color(0.79, 0.88, 1.0, fade), 3.3, true)
+		draw_polyline(path, Color(arc_color, fade), 3.3, true)
+		if frozen:
+			for ray in range(3):
+				var sliver := Vector2.from_angle(float(ray) * PI / 3.0) * 9.0
+				draw_line(end - sliver, end + sliver, Color(arc_color, fade), 2.0, true)
 		draw_circle(end, 6.0 * fade, Color(0.8, 0.9, 1.0, fade), true, -1.0, true)
 
 

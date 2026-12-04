@@ -52,13 +52,17 @@ func _follow_target() -> void:
 		velocity = Vector2.ZERO
 		_lunge_cooldown = definition.lunge_interval
 		_stage = AttackStage.WIND_UP
-		_stage_remaining = definition.attack_windup
+		_stage_remaining = _attack_warning()
 		queue_redraw()
 		return
 	chase(offset, definition.contact_range)
 	if _contact_cooldown == 0.0 and global_position.distance_squared_to(target.global_position) <= definition.contact_range * definition.contact_range:
 		_contact_cooldown = definition.contact_interval
 		damage_player()
+
+
+func _attack_warning() -> float:
+	return maxf(definition.attack_windup, elite.warning_seconds) if elite != null else definition.attack_windup
 
 
 func _lunge(delta: float) -> void:
@@ -86,7 +90,7 @@ func _animate(delta: float) -> void:
 	_body.scale = Vector2.ONE
 	match _stage:
 		AttackStage.WIND_UP:
-			var crouch := 1.0 - _stage_remaining / definition.attack_windup
+			var crouch := 1.0 - _stage_remaining / _attack_warning()
 			_body.position.y = lerpf(0.0, 4.0, crouch)
 			_body.scale = Vector2.ONE.lerp(Vector2(1.12, 0.77), crouch)
 			_body.rotation = -_aim.x * crouch * 0.10
@@ -116,7 +120,7 @@ func _draw() -> void:
 	var distance := definition.lunge_speed * definition.lunge_duration
 	var across := _aim.orthogonal()
 	var tip := _aim * distance
-	var opacity := lerpf(0.60, 1.0, 1.0 - _stage_remaining / definition.attack_windup)
+	var opacity := lerpf(0.60, 1.0, 1.0 - _stage_remaining / _attack_warning())
 	draw_line(_aim * 10.0, tip, Color(WARNING_COLOR, opacity * 0.45), 18.0, true)
 	draw_dashed_line(_aim * 14.0, tip - _aim * 5.0, Color(IMPACT_COLOR, opacity), 3.0, 9.0, true, true)
 	draw_polyline(PackedVector2Array([tip - _aim * 13.0 + across * 10.0, tip, tip - _aim * 13.0 - across * 10.0]),

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://data/definitions/evolution_definition.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/abilities/frozen_storm.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"frozen_storm"
+display_name = "Frozen Storm"
+description = "Chain Lightning jumps slow enemies and deal 15% more damage."
+category = "Modifier"
+icon = ExtResource("2")
+max_rank = 1
+enhanced_ability = &"chain_lightning"
+prerequisites = {&"chain_lightning": 3, &"frost_touch": 3}
+recipe_caption = "Chain Lightning 3 + Frost Touch 3"
+damage_multiplier = 1.15
+slow_chain_targets = true

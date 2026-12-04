@@ -1,6 +1,7 @@
 extends Resource
 ## Content and timing for one survival level. Run state stays in the arena.
 
+const EliteEncounterDefinition = preload("res://data/definitions/elite_encounter_definition.gd")
 const WaveDefinition = preload("res://data/definitions/wave_definition.gd")
 
 @export var id: StringName
@@ -10,6 +11,8 @@ const WaveDefinition = preload("res://data/definitions/wave_definition.gd")
 @export var player_start := Vector2(0, 25)
 @export_range(1.0, 900.0, 0.1) var survival_duration: float = 180.0
 @export var waves: Array[WaveDefinition] = []
+@export var elite_encounters: Array[EliteEncounterDefinition] = []
+@export_range(0, 5) var max_active_elites := 1
 @export var boss_scene: PackedScene
 @export_range(0.0, 10.0, 0.1) var boss_intro_duration: float = 2.4
 @export_range(40.0, 400.0, 1.0) var minimum_spawn_distance: float = 135.0

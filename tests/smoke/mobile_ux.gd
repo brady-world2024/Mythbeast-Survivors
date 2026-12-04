@@ -5,6 +5,9 @@ const Store = preload("res://core/persistence/save_store.gd")
 const SafeArea = preload("res://ui/components/safe_area.gd")
 const AppScene = preload("res://core/app/app.tscn")
 const Comfort = preload("res://features/presentation/comfort.gd")
+const PICKER := preload("res://ui/screens/upgrade_picker.tscn")
+const FROZEN := preload("res://data/evolutions/frozen_storm.tres")
+const INFERNO := preload("res://data/evolutions/inferno_barrier.tres")
 
 var _checks := 0
 var _failures := 0
@@ -16,6 +19,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_test_safe_area()
+	await _test_evolution_layout()
 	var marker := FileAccess.create_temp(FileAccess.WRITE, "mythbeast-mobile-ux", "tmp", true)
 	_check(marker != null, "Persistence fixtures can use an isolated temporary path.")
 	if marker != null:
@@ -33,6 +37,35 @@ func _run() -> void:
 			_check(false, "The isolated save directory can be created.")
 	print("Mobile UX smoke: %d checks, %d failures" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+func _test_evolution_layout() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(540, 1200)
+	root.add_child(viewport)
+	var picker := PICKER.instantiate() as Control
+	viewport.add_child(picker)
+	var cards: Array[Dictionary] = []
+	for evolution in [FROZEN, INFERNO]:
+		cards.append({
+			"id": evolution.id, "name": evolution.display_name, "icon": evolution.icon,
+			"description": evolution.description, "detail": evolution.recipe_caption, "badge": "EVOLUTION",
+		})
+	picker.call("present", cards)
+	for width in [540, 400, 540]:
+		viewport.size = Vector2i(width, 1200)
+		for frame in 8:
+			await process_frame
+		var center := picker.get_node("%UpgradeCenter") as Control
+		var panel := picker.get_node("%UpgradePanel") as Control
+		_check(center.get_global_rect().encloses(panel.get_global_rect()), "Evolution picker fits the portrait safe area at width %d" % width)
+		for index in [1, 2]:
+			var button := picker.get_node("%%Choice%d" % index) as Control
+			var details := button.get_node("Insets/Row/Details") as Control
+			_check(button.get_global_rect().encloses(details.get_global_rect()),
+				"Evolution %d title, description, and recipe fit inside the card at width %d" % [index, width])
+	viewport.queue_free()
+	await process_frame
 
 
 func _test_safe_area() -> void:

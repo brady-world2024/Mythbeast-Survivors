@@ -1,6 +1,7 @@
 extends "res://features/enemies/enemy_actor.gd"
 
 var _contact_cooldown := 0.0
+var _contact_windup := 0.0
 var _bounce_phase := 0.0
 var _hop_strength := 0.0
 var _contact_pose := 0.0
@@ -8,12 +9,38 @@ var _contact_pose := 0.0
 
 func _step_ai(delta: float) -> void:
 	_contact_cooldown = move_toward(_contact_cooldown, 0.0, delta)
-	var distance_squared := definition.contact_range * definition.contact_range
-	chase(target.global_position - global_position, definition.contact_range)
-	if _contact_cooldown <= 0.0 and global_position.distance_squared_to(target.global_position) <= distance_squared:
-		_contact_cooldown = definition.contact_interval
-		_contact_pose = 1.0
-		damage_player()
+	var reach_squared := definition.contact_range * definition.contact_range
+	var offset := target.global_position - global_position
+	if _contact_windup > 0.0:
+		_contact_windup = move_toward(_contact_windup, 0.0, delta)
+		if offset.length_squared() > reach_squared:
+			_contact_windup = 0.0
+		elif _contact_windup == 0.0:
+			_contact_hit()
+		queue_redraw()
+		return
+	chase(offset, definition.contact_range)
+	if _contact_cooldown == 0.0 and global_position.distance_squared_to(target.global_position) <= reach_squared:
+		if elite != null and elite.warning_seconds > 0.0:
+			_contact_windup = elite.warning_seconds
+			velocity = Vector2.ZERO
+			queue_redraw()
+		else:
+			_contact_hit()
+
+
+func _contact_hit() -> void:
+	_contact_cooldown = definition.contact_interval
+	_contact_pose = 1.0
+	damage_player()
+
+
+func _draw() -> void:
+	super._draw()
+	if _contact_windup > 0.0 and health.is_alive():
+		var progress := 1.0 - _contact_windup / elite.warning_seconds
+		draw_circle(Vector2.ZERO, definition.contact_range, Color("#f6b874", 0.23 + progress * 0.20), true, -1.0, true)
+		draw_arc(Vector2.ZERO, definition.contact_range, 0.0, TAU, 36, Color("#9c563d"), 3.0, true)
 
 
 func _animate(delta: float) -> void:

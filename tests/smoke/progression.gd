@@ -4,7 +4,6 @@ const AppFixture = preload("res://tests/support/app_fixture.gd")
 
 const PROGRESSION_PATH := "res://features/progression/progression.gd"
 const GEM_PATH := "res://features/progression/xp_gem.tscn"
-const ABILITY_IDS := [&"arcane_bolt", &"chain_lightning", &"flame_aura", &"frost_touch", &"swift_steps", &"iron_guard"]
 
 var _app: Node
 var _arena: Node
@@ -170,6 +169,7 @@ func _check_level_bounds() -> void:
 
 func _check_queue() -> void:
 	_progression.call("grant_xp", 61)
+	await _settle()
 	_check(_level() == 4 and _xp() == 5 and _pending() == 2 and paused,
 		"Large rewards advance multiple levels and preserve excess XP")
 	var gem := _add_gem_at(_hero.global_position)
@@ -197,7 +197,8 @@ func _check_rolls() -> void:
 	var options_a: Array = _abilities.call("roll_choices", a, 3)
 	var options_b: Array = _abilities.call("roll_choices", b, 3)
 	_check(options_a == options_b and options_a.size() == 3, "The same seed reproduces the same upgrade choices")
-	for id in ABILITY_IDS:
+	for definition: Resource in _abilities.get("catalog"):
+		var id := StringName(definition.get("id"))
 		if id == &"arcane_bolt":
 			continue
 		while bool(_abilities.call("apply_upgrade", id)):
@@ -211,6 +212,9 @@ func _check_rolls() -> void:
 
 
 func _check_empty_selection() -> void:
+	for id in [&"frozen_storm", &"inferno_barrier"]:
+		if _abilities.call("can_evolve", id):
+			_abilities.call("apply_evolution", id)
 	_progression.call("grant_xp", 100)
 	await _settle()
 	_check(_pending() == 0 and not paused and not _picker.visible, "No eligible choices consumes the queue without a soft lock")
@@ -244,7 +248,8 @@ func _check_restart() -> void:
 	await _settle()
 	_bind_run()
 	var bonus_ranks := 0
-	for id in ABILITY_IDS:
+	for definition: Resource in _abilities.get("catalog"):
+		var id := StringName(definition.get("id"))
 		if id != &"arcane_bolt":
 			bonus_ranks += _rank(id)
 	_check(not paused and not is_instance_valid(old_arena) and not is_instance_valid(old_gem)

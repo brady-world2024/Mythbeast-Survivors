@@ -9,6 +9,20 @@
 [ext_resource type="PackedScene" path="res://features/enemies/moss_golem.tscn" id="7_golem"]
 [ext_resource type="PackedScene" path="res://features/bosses/ancient_grove_beast.tscn" id="8_boss"]
 
+[ext_resource type="Script" path="res://data/definitions/elite_encounter_definition.gd" id="9_encounter"]
+[ext_resource type="Resource" path="res://data/elites/emerald_slime.tres" id="10_emerald"]
+[ext_resource type="Resource" path="res://data/elites/royal_fangling.tres" id="11_royal"]
+
+[sub_resource type="Resource" id="EmeraldEncounter"]
+script = ExtResource("9_encounter")
+at_seconds = 45.0
+variant = ExtResource("10_emerald")
+
+[sub_resource type="Resource" id="RoyalEncounter"]
+script = ExtResource("9_encounter")
+at_seconds = 125.0
+variant = ExtResource("11_royal")
+
 [sub_resource type="Resource" id="AwakeningSlime"]
 script = ExtResource("3_entry")
 enemy_scene = ExtResource("5_slime")
@@ -74,6 +88,8 @@ display_name = "Whispering Grove"
 environment_scene = ExtResource("4_meadow")
 survival_duration = 180.0
 waves = Array[ExtResource("2_wave")]([SubResource("ForestAwakening"), SubResource("TheHuntBegins"), SubResource("GroveUnderSiege")])
+elite_encounters = Array[ExtResource("9_encounter")]([SubResource("EmeraldEncounter"), SubResource("RoyalEncounter")])
+max_active_elites = 1
 boss_scene = ExtResource("8_boss")
 boss_intro_duration = 2.4
 minimum_spawn_distance = 135.0

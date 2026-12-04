@@ -1,6 +1,8 @@
 extends SceneTree
 
 const STORE_PATH := "res://core/persistence/save_store.gd"
+const ProgressionService := preload("res://core/persistence/progression_service.gd")
+const M5_PROFILE := "res://tests/fixtures/m5-profile-v1.json"
 
 var _store_script: GDScript
 var _root: String
@@ -31,6 +33,7 @@ func _run() -> void:
 	DirAccess.remove_absolute(marker)
 	DirAccess.make_dir_absolute(_root)
 	_test_round_trip()
+	_test_m5_profile()
 	_test_optional_and_invalid_fields()
 	_test_corruption_and_recovery()
 	_test_unsupported_schema()
@@ -67,6 +70,34 @@ func _test_round_trip() -> void:
 	var previous: Dictionary = backup.load_snapshot()
 	_check(backup.load_status == &"loaded" and previous.profile.star_essence == 0,
 		"The previous valid snapshot remains in the backup")
+
+
+func _test_m5_profile() -> void:
+	var path := _root.path_join("m5-profile.json")
+	var original := FileAccess.get_file_as_string(M5_PROFILE)
+	_write(path, original)
+	var saved: Variant = JSON.parse_string(original)
+	if not _check(saved is Dictionary, "The earlier M5 fixture is readable"):
+		return
+
+	var service := ProgressionService.new(path)
+	_check(service.load_status == &"loaded" and FileAccess.get_file_as_string(path) == original,
+		"Opening a valid M5 profile leaves its committed bytes alone")
+	_check(service.balance() == 90 and service.can_start(&"whispering_grove", &"hard")
+		and not bool(service.audio_settings().get("reduced_effects")),
+		"The M5 balance, Hard unlock and default effects survive loading")
+
+	var settings := service.audio_settings()
+	_check(service.set_settings(settings.music_volume, settings.sfx_volume, true),
+		"The current version writes the legacy profile with a changed effects preference")
+	var reopened := ProgressionService.new(path)
+	var current: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	_check(current is Dictionary and current.schema_version == saved.schema_version
+		and current.profile == saved.profile and current.settlement == saved.settlement,
+		"Writing and reopening retain all legacy currency, ranks, records and settlement data")
+	_check(reopened.can_start(&"whispering_grove", &"hard")
+		and reopened.audio_settings() == {"music_volume": 0.31, "sfx_volume": 0.57, "reduced_effects": true},
+		"Reopening retains the Hard unlock, volumes and added effects preference")
 
 
 func _test_optional_and_invalid_fields() -> void:

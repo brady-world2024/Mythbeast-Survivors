@@ -53,6 +53,14 @@ Native test builds
   bash scripts/export-ios.sh to generate an Xcode project. Xcode manages
   development signing and iPhone deployment separately.
 
+Closed beta
+
+  Candidate 0.2.0-beta.1 uses marketing version 0.2.0 and build 2. See
+  docs/M8_RELEASE_CANDIDATE_REPORT.md for the verified Android APK and
+  outstanding physical device and iOS work. Tester instructions are in
+  docs/BETA_TEST_PLAN.md. Keep existing data by updating with a compatible
+  signing identity. The license notices live in licenses/.
+
 Project layout
 
   core/app          Application entry, scene navigation, and audio lifetime
@@ -71,7 +79,7 @@ Development checks
     bash scripts/test-godot.sh
 
   The required gate runs a curated set of startup, navigation, movement,
-  combat, progression, survival, persistent replay, and combat feedback
+  combat, progression, survival, persistent replay, save recovery, and combat feedback
   checks. CI also checks the native build scripts' shell syntax. The second
   command runs every smoke suite, including audio, touch layout,
   save recovery, and purchase failure handling. Both isolate test profiles

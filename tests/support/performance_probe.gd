@@ -1,6 +1,7 @@
 extends SceneTree
-## Render-load fixture. Invoke with -1 (idle), 10, 20, 28, or 0 (boss).
+## Render-load fixture. Invoke with menu, -1 (idle), 10, 20, 28, or 0 (boss).
 
+const AppFixture := preload("res://tests/support/app_fixture.gd")
 const Arena := preload("res://features/levels/whispering_grove/whispering_grove.tscn")
 const Player = preload("res://features/player/player.gd")
 const Actor = preload("res://features/enemies/enemy_actor.gd")
@@ -15,6 +16,7 @@ const SCENES: Array[PackedScene] = [
 ]
 const SAMPLE_TICKS := 180
 
+var _app: Node
 var _arena: Node2D
 var _player: Player
 var _effects: Node2D
@@ -29,29 +31,21 @@ func _run() -> void:
 	if argument.is_empty():
 		quit(2)
 		return
-	var count := int(argument[0])
-	Comfort.reduced_effects = argument.size() > 1 and argument[1] == "reduced"
-	_arena = Arena.instantiate() as Node2D
-	root.add_child(_arena)
-	_arena.get_node("%WaveSpawner").stop()
-	_player = _arena.get_node("%Player") as Player
-	_effects = _arena.get_node("%Effects") as Node2D
-	_player.health.configure(2000)
-	for id in [&"arcane_bolt", &"chain_lightning", &"flame_aura", &"frost_touch"]:
-		_player.abilities.apply_upgrade(id)
-	if count > 0:
-		_build_enemy_mix(count)
-	elif count == 0:
-		var timeline := _arena.get_node("%RunTimeline") as Timeline
-		timeline.advance(180.0)
-		for frame in range(160):
-			await physics_frame
-		if timeline.phase != Timeline.Phase.BOSS_FIGHT:
-			push_error("Boss did not enter the fight.")
+	var scenario := argument[0]
+	var count := -2 if scenario == "menu" else int(scenario)
+	var boss_phase := 1 if argument.has("phase1") else 2
+	if scenario == "menu":
+		_app = AppFixture.instantiate()
+		if _app == null:
+			push_error("The application scene could not be loaded.")
 			quit(2)
 			return
-		var boss: Node = _arena.get("_boss")
-		boss.get_node("Health").call("damage", 300)
+		root.add_child(_app)
+	else:
+		Comfort.reduced_effects = argument.has("reduced")
+		if not await _prepare_arena(count, boss_phase):
+			quit(2)
+			return
 	var sample: Array[float] = []
 	var draw_peak := 0
 	var physics_peak := 0.0
@@ -62,6 +56,9 @@ func _run() -> void:
 	var active_max := 0
 	for frame in range(45):
 		await physics_frame
+	var boss: Node = _arena.get("_boss") if count == 0 else null
+	if count == 0 and not _is_boss_phase(boss, boss_phase):
+		return
 	for frame in range(SAMPLE_TICKS):
 		if count > 0 and frame % 30 == 0:
 			_emit_projectile_burst()
@@ -79,8 +76,11 @@ func _run() -> void:
 		draw_peak = maxi(draw_peak, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 		physics_peak = maxf(physics_peak, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		process_peak = maxf(process_peak, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+	if count == 0 and not _is_boss_phase(boss, boss_phase):
+		return
 	sample.sort()
-	print("Profile enemies=", count, " reduced_effects=", Comfort.reduced_effects, " active_min=", active_min, " active_max=", active_max,
+	print("Profile scenario=", scenario, " boss_phase=", boss_phase if count == 0 else 0,
+		" reduced_effects=", Comfort.reduced_effects, " active_min=", active_min, " active_max=", active_max,
 		" samples=", SAMPLE_TICKS, " measured_fps=", 1000.0 * SAMPLE_TICKS / sample.reduce(func(sum: float, value: float) -> float: return sum + value, 0.0), " median_ms=", sample[floori(SAMPLE_TICKS * 0.5)],
 		" p95_ms=", sample[floori(float(SAMPLE_TICKS) * 0.95)], " max_ms=", sample.back(),
 		" peak_nodes=", peak_nodes, " peak_projectiles=", peak_projectiles,
@@ -88,7 +88,47 @@ func _run() -> void:
 		" static_memory_mb=", Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)
 	for action in [&"move_right", &"move_down", &"move_left", &"move_up"]:
 		Input.action_release(action)
-	quit(0)
+	if _app != null:
+		_app.call("request_quit")
+	else:
+		quit(0)
+
+
+func _prepare_arena(count: int, boss_phase: int) -> bool:
+	_arena = Arena.instantiate() as Node2D
+	root.add_child(_arena)
+	_arena.get_node("%WaveSpawner").stop()
+	_player = _arena.get_node("%Player") as Player
+	_effects = _arena.get_node("%Effects") as Node2D
+	_player.health.configure(2000)
+	for id in [&"arcane_bolt", &"chain_lightning", &"flame_aura", &"frost_touch"]:
+		_player.abilities.apply_upgrade(id)
+	if count > 0:
+		_build_enemy_mix(count)
+	elif count == 0:
+		var timeline := _arena.get_node("%RunTimeline") as Timeline
+		timeline.advance(180.0)
+		for frame in range(160):
+			await physics_frame
+		if timeline.phase != Timeline.Phase.BOSS_FIGHT:
+			push_error("Boss did not enter the fight.")
+			return false
+		if boss_phase == 2:
+			var boss: Node = _arena.get("_boss")
+			var health := boss.get_node("Health")
+			var phase_two_health := floori(float(health.get("maximum")) / 2.0)
+			var damage := int(health.get("current")) - phase_two_health
+			if damage > 0:
+				health.call("damage", damage)
+	return true
+
+
+func _is_boss_phase(boss: Node, expected: int) -> bool:
+	if is_instance_valid(boss) and int(boss.get("phase")) == expected:
+		return true
+	push_error("The Boss did not stay in phase %d during sampling." % expected)
+	quit(2)
+	return false
 
 
 func _build_enemy_mix(count: int) -> void:

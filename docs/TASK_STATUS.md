@@ -14,3 +14,13 @@ M8 candidate 0.2.0-beta.1 uses product version 0.2.0 and native build 2. Android
 | Store materials | English master copy, seven previews, privacy draft and content questionnaire evidence | Prepared locally. Four Android captures and three desktop review references |
 
 Read the [test report](M8_TEST_REPORT.md), [bug tracker](M8_BUG_TRACKER.md), and [candidate report](M8_RELEASE_CANDIDATE_REPORT.md) for limitations and next approval gates. Continue with physical-device coverage and an approved feedback channel before rollout. Source review, local package generation and testing involved no upload, invitation, purchase or submission.
+
+## Responsive meadow follow-up (2026-12-04)
+
+Whispering Grove drew the meadow beyond four fixed collision walls. The viewport expands with the window aspect ratio, so tall and wide screens showed additional grass outside those walls. The live collision and spawn bounds now follow the centered logical viewport. The texture scales only when needed to cover the view. If the viewport shrinks, existing actors and XP stay inside the new bounds. The HUD remains a screen overlay and can cover the hero near the top edge.
+
+- Reproduced 16 failures with the new movement assertions against the fixed-wall layout.
+- Passed 50 movement assertions, including all four edges at 9:16, 9:20 and 4:5, continuous wall sliding, resize handling, XP retention, camera shake and extra-tall texture coverage.
+- `bash scripts/test-godot.sh` passed 446 checks. `bash scripts/test-godot.sh --gate` passed 138 checks.
+- The verified local APK is `build/grove-qa/MythbeastSurvivors-responsive-meadow-debug.apk`. Build logs and `SHA256SUMS` are beside it.
+- Installed the old and fixed APKs on an isolated Android 16 emulator. The same east, south and north swipes crossed the old collision lines at 1080 × 1920 and 1080 × 2400. At 1080 × 2400 the cape center after the south swipe was around y=1820 in the old build and y=2195 in the fixed build. Verified the edge reached in the screenshots under `build/grove-qa/native/`. Clipping and HUD overlap remain possible at the extreme screen edges.

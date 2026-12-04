@@ -214,7 +214,7 @@ func _check_lifetime() -> void:
 
 	var wall_bolt := projectile_scene.instantiate() as Node2D
 	_effects.add_child(wall_bolt)
-	wall_bolt.call("launch", Vector2(194, 25), Vector2.RIGHT, _weapon_definition())
+	wall_bolt.call("launch", Vector2(_spawn_bounds().end.x - 11.0, 25), Vector2.RIGHT, _weapon_definition())
 	await _ticks(5)
 	_check(not _bolts().has(wall_bolt), "The arena boundary stops a projectile")
 	await _ticks(13)

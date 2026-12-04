@@ -19,6 +19,7 @@ const XpGem = preload("res://features/progression/xp_gem.gd")
 const UpgradePicker = preload("res://ui/screens/upgrade_picker.gd")
 const FloatingStick = preload("res://ui/components/floating_stick.gd")
 const GroveHud = preload("res://ui/hud/grove_hud.gd")
+const GroveMeadow = preload("res://features/levels/whispering_grove/grove_meadow.gd")
 const RunRewards = preload("res://ui/components/run_rewards.gd")
 const CombatFeedback = preload("res://features/presentation/combat_feedback.gd")
 const Feedback = preload("res://features/presentation/feedback.gd")
@@ -36,6 +37,8 @@ const MAX_ACTIVE_GEMS := 48
 @onready var _rewards: Node2D = %Rewards
 @onready var _hud: GroveHud = %HUD
 @onready var _feedback: CombatFeedback = %CombatFeedback
+@onready var _camera: Camera2D = $World/Camera2D
+@onready var _walls: StaticBody2D = $World/ArenaBounds
 @onready var _stick: FloatingStick = %MovementStick
 @onready var _pause_overlay: Control = %PauseOverlay
 @onready var _pause_panel: Control = %PausePanel
@@ -50,6 +53,8 @@ var _transition_requested := false
 var _upgrade_random := RandomNumberGenerator.new()
 var _offered_ids: Array[StringName] = []
 var _boss: CharacterBody2D
+var _meadow: GroveMeadow
+var _field_bounds := Rect2()
 var _placement_retry := 0.0
 var _clock_second := -1
 var run_id := 0
@@ -72,19 +77,18 @@ func configure_run(setup: Dictionary, settle_run: Callable) -> void:
 
 
 func _ready() -> void:
-	_feedback.camera = $World/Camera2D
+	_feedback.camera = _camera
 	if not _run_setup.is_empty():
 		_player.initialize_run_bonuses(int(_run_setup["bonus_hp"]), float(_run_setup["magic_multiplier"]),
 			float(_run_setup["speed_multiplier"]))
 		_run_setup = {}
 	_spawner.difficulty = _difficulty
 	%Player.position = definition.player_start
-	$World/ArenaBounds/West.position.x = definition.arena_bounds.position.x
-	$World/ArenaBounds/East.position.x = definition.arena_bounds.end.x
-	$World/ArenaBounds/North.position.y = definition.arena_bounds.position.y
-	$World/ArenaBounds/South.position.y = definition.arena_bounds.end.y
 	if definition.environment_scene != null:
-		%Environment.add_child(definition.environment_scene.instantiate())
+		var environment := definition.environment_scene.instantiate()
+		%Environment.add_child(environment)
+		_meadow = environment as GroveMeadow
+	_sync_field_bounds()
 	_hud.set_level_name(definition.display_name)
 	_spawner.minimum_spawn_distance = definition.minimum_spawn_distance
 	_spawner.spawned.connect(_track_enemy_reward)
@@ -107,7 +111,7 @@ func _ready() -> void:
 	else:
 		_upgrade_random.seed = upgrade_seed
 	_stick.touch_region = _hud.get_node("%MovementArea")
-	get_viewport().size_changed.connect(_clear_movement)
+	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	%PauseHeading.text = tr(English.PAUSED)
 	_resume.text = tr(English.RESUME)
 	%BackToMenu.text = tr(English.BACK_TO_MENU)
@@ -461,13 +465,52 @@ func _request_stages() -> void:
 
 
 func _spawn_bounds() -> Rect2:
-	var west: CollisionShape2D = $World/ArenaBounds/West
-	var east: CollisionShape2D = $World/ArenaBounds/East
-	var north: CollisionShape2D = $World/ArenaBounds/North
-	var south: CollisionShape2D = $World/ArenaBounds/South
-	var top_left := Vector2(west.global_position.x, north.global_position.y)
-	var bottom_right := Vector2(east.global_position.x, south.global_position.y)
-	return Rect2(top_left, bottom_right - top_left)
+	return _field_bounds
+
+
+func _on_viewport_size_changed() -> void:
+	_clear_movement()
+	_sync_field_bounds.call_deferred()
+
+
+func _sync_field_bounds() -> void:
+	# Use the centered camera before its cosmetic shake offset so walls stay fixed during combat.
+	var view_size := get_viewport_rect().size / _camera.zoom
+	var bounds := Rect2(_camera.global_position - view_size * 0.5, view_size)
+	if not bounds.has_area():
+		bounds = definition.arena_bounds
+	if bounds.is_equal_approx(_field_bounds):
+		return
+
+	var shrank := _field_bounds.has_area() and not bounds.encloses(_field_bounds)
+	_field_bounds = bounds
+	var top_left := _walls.to_local(bounds.position)
+	var bottom_right := _walls.to_local(bounds.end)
+	_walls.get_node("West").position.x = top_left.x
+	_walls.get_node("East").position.x = bottom_right.x
+	_walls.get_node("North").position.y = top_left.y
+	_walls.get_node("South").position.y = bottom_right.y
+	_spawner.set_spawn_bounds(bounds)
+	if _meadow != null:
+		_meadow.cover_view(bounds)
+	if shrank:
+		_retain_field_contents(bounds)
+
+
+func _retain_field_contents(bounds: Rect2) -> void:
+	for actor in %Entities.get_children():
+		var collider_path := ^"Footprint" if actor == _boss else ^"GroundCollision"
+		var collider := actor.get_node_or_null(collider_path) as CollisionShape2D
+		if collider != null and collider.shape is CircleShape2D:
+			var inside := bounds.grow(-collider.shape.radius - 0.25)
+			actor.global_position = actor.global_position.clamp(inside.position, inside.end)
+
+	var pickup_bounds := bounds.grow(-1.0)
+	for gem in %Rewards.get_children():
+		gem.global_position = gem.global_position.clamp(pickup_bounds.position, pickup_bounds.end)
+	for effect in %Effects.get_children():
+		if not bounds.has_point(effect.global_position):
+			effect.queue_free()
 
 
 func _clear_movement() -> void:

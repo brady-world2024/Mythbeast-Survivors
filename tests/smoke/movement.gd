@@ -1,6 +1,8 @@
 extends SceneTree
 
 const ARENA := preload("res://features/levels/whispering_grove/whispering_grove.tscn")
+const SLIME := preload("res://features/enemies/forest_slime.tscn")
+const GEM := preload("res://features/progression/xp_gem.tscn")
 
 var _arena: Node2D
 var _player: CharacterBody2D
@@ -207,28 +209,101 @@ func _check_facing() -> void:
 
 
 func _check_bounds(gate: bool) -> void:
-	await _approach_wall(KEY_LEFT, Vector2(-170, 25), Vector2(-189, 25))
-	if gate:
-		return
-	await _approach_wall(KEY_RIGHT, Vector2(170, 25), Vector2(189, 25))
-	await _approach_wall(KEY_UP, Vector2(0, -110), Vector2(0, -129))
-	await _approach_wall(KEY_DOWN, Vector2(0, 326), Vector2(0, 346))
+	var footprint := _player.get_node("GroundCollision").shape as CircleShape2D
+	var radius := footprint.radius
+	var original_size := root.size
+	var portrait := await _check_viewport(Vector2i(432, 768), radius, gate)
+	var tall := await _check_viewport(Vector2i(432, 960), radius, gate)
+	var wide := await _check_viewport(Vector2i(640, 800), radius, gate)
+	_check(tall.size.y > portrait.size.y and wide.size.x > portrait.size.x,
+		"Expand exposes more turf on tall and wide portrait screens")
 
-	_player.position = Vector2(188.0, 25.0)
-	_key(KEY_RIGHT, true)
-	_key(KEY_DOWN, true)
-	await _ticks(12)
-	_key(KEY_RIGHT, false)
-	_key(KEY_DOWN, false)
-	_check(_player.position.x <= 189.2 and _player.position.y > 35.0, "The hero slides along the edge at diagonal input")
+	await _check_resize(wide, portrait, radius)
+	if not gate:
+		await _check_meadow_cover()
+	root.size = original_size
+	await _ticks(4)
+
+
+func _check_resize(wide: Rect2, portrait: Rect2, radius: float) -> void:
+	_player.position = Vector2(wide.end.x - radius - 2.0, 25.0)
+	var slime := SLIME.instantiate() as CharacterBody2D
+	_player.get_parent().add_child(slime)
+	var slime_footprint := slime.get_node("GroundCollision").shape as CircleShape2D
+	slime.position = Vector2(wide.end.x - slime_footprint.radius - 2.0, 170.0)
+	var gem := GEM.instantiate() as Area2D
+	gem.set("xp_value", 5)
+	_arena.get_node("%Rewards").add_child(gem)
+	gem.position = Vector2(wide.end.x - 5.0, -100.0)
+	root.size = Vector2i(432, 768)
+	await _ticks(4)
+	var playable_centers := portrait.grow(-radius + 0.5)
+	_check(playable_centers.has_point(_player.position) and _player.position.x >= portrait.end.x - radius - 2.0,
+		"An edge-positioned hero stays inside the visible meadow when the window shrinks")
+	_check(portrait.grow(-slime_footprint.radius + 0.5).has_point(slime.position)
+		and portrait.has_point(gem.position) and gem.get("xp_value") == 5,
+		"Resizing preserves an enemy and the XP pickup at the new edge")
+	_check(not bool(_arena.get_node("%WaveSpawner").call("is_spawning")),
+		"Resizing the meadow does not restart a stopped wave")
+	slime.queue_free()
+	gem.queue_free()
+
+	var camera := _arena.get_node("World/Camera2D") as Camera2D
+	camera.offset = Vector2(2.0, -3.0)
+	root.size_changed.emit()
+	await _ticks(3)
+	var bounds: Rect2 = _arena.call("_spawn_bounds")
+	_check(bounds.is_equal_approx(portrait), "Camera shake cannot shift the field boundaries")
+	camera.offset = Vector2.ZERO
+
+
+func _check_meadow_cover() -> void:
+	root.size = Vector2i(432, 1280)
+	await _ticks(4)
+	var view := _arena.get_canvas_transform().affine_inverse() * root.get_visible_rect()
+	var meadow := _arena.get_node("%Environment").get_child(0).get_node("PaintedClearing") as Sprite2D
+	var painted := meadow.global_transform * meadow.get_rect()
+	_check(painted.encloses(view.grow(3.0)), "The meadow still fills an extra-tall viewport during camera shake")
+
+
+func _check_viewport(window_size: Vector2i, radius: float, gate: bool) -> Rect2:
+	root.size = window_size
+	await _ticks(4)
+	var view := _arena.get_canvas_transform().affine_inverse() * root.get_visible_rect()
+	var bounds: Rect2 = _arena.call("_spawn_bounds")
+	var cached_bounds: Rect2 = _arena.get_node("%WaveSpawner").get("_spawn_bounds")
+	_check(bounds.is_equal_approx(view) and cached_bounds.is_equal_approx(view),
+		"Collision and spawn limits match the rendered meadow at %s" % window_size)
+
+	var start := Vector2(0, 25)
+	var left := view.position.x + radius
+	var right := view.end.x - radius
+	var top := view.position.y + radius
+	var bottom := view.end.y - radius
+	await _approach_wall(KEY_LEFT, start, Vector2(left, start.y))
+	await _approach_wall(KEY_UP, start, Vector2(start.x, top))
+	if not gate:
+		await _approach_wall(KEY_RIGHT, start, Vector2(right, start.y))
+		await _approach_wall(KEY_DOWN, start, Vector2(start.x, bottom))
+		_player.position = Vector2(right - 1.0, start.y)
+		_key(KEY_RIGHT, true)
+		_key(KEY_DOWN, true)
+		await _ticks(12)
+		_key(KEY_RIGHT, false)
+		_key(KEY_DOWN, false)
+		_check(_player.position.x <= right + 0.2 and _player.position.y > start.y + 10.0,
+			"The hero slides along the visible edge at %s" % window_size)
+	return view
 
 
 func _approach_wall(keycode: Key, from: Vector2, expected: Vector2) -> void:
 	_player.position = from
+	var ticks := ceili(from.distance_to(expected) / float(_player.call("effective_move_speed")) * 60.0) + 10
 	_key(keycode, true)
-	await _ticks(18)
+	await _ticks(ticks)
 	_key(keycode, false)
-	_check(_player.position.distance_to(expected) < 0.7, "Collision stops movement at the %s edge" % OS.get_keycode_string(keycode))
+	_check(_player.position.distance_to(expected) < 0.7,
+		"Movement reaches the rendered %s edge at %s" % [OS.get_keycode_string(keycode), root.size])
 
 
 func _key(keycode: Key, down: bool) -> void:

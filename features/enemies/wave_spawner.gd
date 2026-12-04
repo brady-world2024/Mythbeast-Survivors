@@ -51,13 +51,17 @@ func use_wave(wave: WaveDefinition) -> void:
 func start(player: Player, entities: Node2D, spawn_bounds: Rect2) -> void:
 	_player = player
 	_entities = entities
-	_spawn_bounds = spawn_bounds
+	set_spawn_bounds(spawn_bounds)
 	_time_until_spawn = 0.0
 	if spawn_seed == 0:
 		_random.randomize()
 	else:
 		_random.seed = spawn_seed
 	set_physics_process(_wave != null)
+
+
+func set_spawn_bounds(bounds: Rect2) -> void:
+	_spawn_bounds = bounds
 
 
 func stop() -> void:

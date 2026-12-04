@@ -11,6 +11,9 @@ const MOTE_POSITIONS := [
 	Vector2(-134, 353), Vector2(133, 412),
 ]
 const MOTE_COLOR := Color("#f8eed7")
+const CAMERA_OVERSCAN := 4.0
+
+@onready var _clearing: Sprite2D = $PaintedClearing
 
 var _cycle := 0.0
 var _redraw_elapsed := 0.0
@@ -19,6 +22,14 @@ var _motes_visible := true
 
 func _ready() -> void:
 	_motes_visible = not Comfort.reduced_effects
+
+
+func cover_view(bounds: Rect2) -> void:
+	# Keep the existing composition unless the viewport outgrows the art.
+	var shift := (bounds.get_center() - _clearing.global_position).abs()
+	var required_size := bounds.size + 2.0 * (shift + Vector2.ONE * CAMERA_OVERSCAN)
+	var ratio := required_size / _clearing.texture.get_size()
+	_clearing.scale = Vector2.ONE * maxf(1.0, maxf(ratio.x, ratio.y))
 
 
 func _process(delta: float) -> void:

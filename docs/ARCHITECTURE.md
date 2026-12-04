@@ -1,0 +1,33 @@
+# Project Architecture
+
+Mythbeast Survivors is an offline Godot 4 game with a 540 × 960 logical viewport, Compatibility rendering, and native Android and iOS scenes. A run lives under a replaceable stage scene. One application scene owns navigation, audio, and the local profile. [Project settings](../project.godot) · [Application scene](../core/app/app.tscn)
+
+## Ownership
+
+| Layer | Owns | Main entry points |
+| --- | --- | --- |
+| Application | Screen routing, stage and difficulty selection, profile service, settings, and the current scene. | [App](../core/app/app.gd) |
+| Arena and encounter | World pause, input routing, the pickup and modal queues, terminal results, and settlement calls. The timeline owns survival time and encounter phase. The spawner owns wave placement and the elite schedule. | [Whispering Grove](../features/levels/whispering_grove/whispering_grove.gd) · [RunTimeline](../features/levels/run_timeline.gd) · [WaveSpawner](../features/enemies/wave_spawner.gd) |
+| Player and combat | Movement, incoming damage, ability ranks, evolutions, targeting, projectiles, health, and status. Authored Godot Resources hold reusable tuning. Each run owns its mutable combat state. | [Player](../features/player/player.gd) · [Ability system](ABILITY_SYSTEM.md) · [Combat architecture](COMBAT_ARCHITECTURE.md) |
+| Local run progression | Collected XP, level thresholds, pending XP choices, and the ledger and eligibility for chest rewards. | [Progression](../features/progression/progression.gd) · [TreasureRewards](../features/progression/treasure_rewards.gd) |
+| UI and feedback | HUD, card rendering, accessible input, damage numbers, animations, and audio. The shared picker displays a card list and emits the selected ID. The caller owns selection validity and applies the result. | [UpgradePicker](../ui/screens/upgrade_picker.gd) · [UpgradeCard](../ui/components/upgrade_card.gd) · [CombatFeedback](../features/presentation/combat_feedback.gd) · [AudioFeedback](../core/audio/audio_feedback.gd) |
+| Persistent progression | Star Essence, permanent ranks, best records, unlock gates, settings, run IDs, and atomic settlement. | [ProgressionService](../core/persistence/progression_service.gd) · [SaveStore](../core/persistence/save_store.gd) |
+
+## Run and modal flow
+
+1. The app obtains a run configuration from `ProgressionService.begin_run()`, creates the configured stage scene, and passes it the configuration and settlement callback. Permanent bonuses enter the player once during setup.
+2. Combat actors update through the pausable world. Health signals drive HUD and hit feedback. Enemy depletion enters the arena's one-shot reward path. Elite depletion can also create a chest. Administrative enemy removal uses the same actors' dismissal path and bypasses combat reward signals.
+3. XP and chest pickups may arrive in the same physics step. The arena defers modal presentation until that step completes, then gives pending XP choices priority and drains collected chests in order. Its upgrade and treasure panels reuse `UpgradePicker`. The picker locks on the first press and invalidates stale deferred presses when dismissed. The arena independently verifies the offered ID and active modal. Its pause ownership remains in force until all pending choices are resolved. The boss introduction is a timeline phase with its own visibility timer.
+4. Victory and defeat close the active picker, freeze settlement inputs, stop combat effects, and show the receipt. The app removes the old scene on exit or restart. Each new arena creates fresh encounter, XP, ability, evolution, and treasure state. [Treasure rewards and modal details](M9_TREASURE_CHESTS.md)
+
+## Presentation and audio
+
+The screen layer subscribes to gameplay state and formats player-visible English through the localization catalog and `tr()`. The 2D world draws attack warnings and transient effects. Reduced Effects trims cosmetic motion and accents while keeping combat warnings and the same gameplay rules. [English catalog](../data/localization/english.gd) · [Comfort preference](../features/presentation/comfort.gd)
+
+`Feedback.sound()` sends a cue to the app-owned `AudioFeedback` node. One music channel and four prioritized, rate-limited effects voices use separate `Music` and `SFX` buses. An elite appearance reuses `boss_phase` with the current music. The actual boss introduction requests the boss track. Evolution selection reuses `chain`, chest collection reuses `purchase`, and chest confirmation uses `upgrade_pick`. [Feedback adapter](../features/presentation/feedback.gd) · [Bus layout](../default_bus_layout.tres)
+
+## Persistence boundary
+
+The arena records chest essence in memory and supplies it with the run result. `ProgressionService.settle()` validates the active run ID and result, computes the existing difficulty-adjusted base reward, and allocates available currency room to chest essence before the base reward. A failed write keeps the first validated outcome available for an exact retry. An already-settled run ID returns a duplicate receipt without granting currency again. [Settlement implementation](../core/persistence/progression_service.gd)
+
+`SaveStore` uses version 1 of `user://savegame.json`, a verified temporary write, and a validated backup. The saved profile contains the balance, permanent ranks, best records, settings, and the last settled run ID. M9 uses that schema for both existing and new profiles. The current run's abilities, evolutions, buffs, encounter progress, and chest queue stay in the stage scene. [Local save implementation](../core/persistence/save_store.gd)

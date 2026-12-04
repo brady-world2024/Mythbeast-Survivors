@@ -1,6 +1,6 @@
 # Mythbeast Survivors Task Status
 
-M8 candidate 0.2.0-beta.1 uses product version 0.2.0 and native build 2. Android is conditionally ready for controlled testing. iOS development and TestFlight artifacts await Apple Team and signing prerequisites. M9 has not been started.
+M8 candidate 0.2.0-beta.1 uses product version 0.2.0 and native build 2. Android is conditionally ready for controlled testing. iOS development and TestFlight artifacts await Apple Team and signing prerequisites.
 
 | Check | Command or evidence | Result |
 | --- | --- | --- |
@@ -24,3 +24,9 @@ Whispering Grove drew the meadow beyond four fixed collision walls. The viewport
 - `bash scripts/test-godot.sh` passed 446 checks. `bash scripts/test-godot.sh --gate` passed 138 checks.
 - The verified local APK is `build/grove-qa/MythbeastSurvivors-responsive-meadow-debug.apk`. Build logs and `SHA256SUMS` are beside it.
 - Installed the old and fixed APKs on an isolated Android 16 emulator. The same east, south and north swipes crossed the old collision lines at 1080 × 1920 and 1080 × 2400. At 1080 × 2400 the cape center after the south swipe was around y=1820 in the old build and y=2195 in the fixed build. Verified the edge reached in the screenshots under `build/grove-qa/native/`. Clipping and HUD overlap remain possible at the extreme screen edges.
+
+## M9 Advanced Combat
+
+The Grove now has ten base abilities with six equip slots, two separately chosen evolutions, two scheduled elites, and treasure rewards. The M5 save format remains version 1. The [M9 test report](M9_TEST_REPORT.md) records run commands, rendered evidence, and outstanding device checks. The [project architecture](ARCHITECTURE.md) links the system guides.
+
+The full Godot suite passed 621 checks and the gate passed 300. Two rendered portrait playthroughs passed 113 each. The final local debug APK ran offline on Android 16, with touch movement observed at both tested aspect ratios and Emerald Slime reached during a natural run. Native chest, second elite, and Boss coverage, physical Android and iPhone validation, and mobile frame timing remain open. No release artifact was distributed.

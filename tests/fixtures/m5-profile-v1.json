@@ -1,0 +1,34 @@
+{
+	"profile": {
+		"best_records": {
+			"whispering_grove": {
+				"hard": {
+					"clears": 1,
+					"enemies_defeated": 1,
+					"highest_level": 1,
+					"survival_seconds": 180.0
+				},
+				"normal": {
+					"clears": 2,
+					"enemies_defeated": 1,
+					"highest_level": 1,
+					"survival_seconds": 180.0
+				}
+			}
+		},
+		"permanent_upgrades": {
+			"arcane_focus": 1,
+			"heartwood_vitality": 1,
+			"windstep_boots": 1
+		},
+		"star_essence": 90
+	},
+	"schema_version": 1,
+	"settings": {
+		"music_volume": 0.31,
+		"sfx_volume": 0.57
+	},
+	"settlement": {
+		"last_run_id": 5
+	}
+}

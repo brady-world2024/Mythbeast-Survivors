@@ -1,0 +1,16 @@
+# Privacy and Data Audit
+
+Scope: the game source, both the Android build 2 update probe and the final signed debug APK, and the checked-in iOS preset and installed template. A signed iOS archive still needs a separate audit.
+
+| Data or surface | Evidence and disposition |
+| --- | --- |
+| Local progress | The versioned app-private `user://savegame.json` stores Star Essence, ranks, best records, music and SFX levels, Reduced Effects and a run settlement number. The store uses sibling temporary, backup, and corruption-recovery files. The settlement number is internal progression state. |
+| Accounts and identifiers | No sign-in, contact fields, advertising ID collection, analytics identifier, or cross-app tracking was found in game code or assets. |
+| Runtime network | The source scan found no HTTP, WebSocket, ENet, ad, analytics, remote flags, or remote asset load path. No project plugins or Gradle integration are present. The game uses bundled resources. |
+| Android package | AAPT2 lists zero requested permissions, including no Internet permission, and the manifest sets `allowBackup=false`. APK Java namespaces include Godot and AndroidX. Targeted DEX namespace and manifest scans found no identified ad, analytics, payment, or crash-reporting integration. The AndroidX profiling receiver is system-permission guarded. |
+| iOS package | The preset has Wi-Fi and camera integrations disabled and no Game Center entitlement. The installed template contains a privacy-manifest stub populated during export. The actual archive, linked SDKs, effective entitlements, OS backup behavior, and privacy manifest require validation once a game export is available. |
+| Diagnostics | Game failures use local Godot messages and authorized local emulator logs. No automatic diagnostics service was found in the project. Android, Apple, or distribution tools can separately process diagnostics under their own terms and user settings. |
+| Support and beta feedback | Tester feedback is voluntary and outside the game. A device model, OS, screenshot or recording is optional. Obtain the feedback destination, contact and handling details from the owner before distribution. |
+| Offline result | The build 2 probe launched, ran combat, settled a run, and reopened updated records and a permanent purchase with airplane mode on and Wi-Fi/data off. The final APK independently preserved the previous save during the versioned update and reached Main Menu, stage selection and early combat with airplane mode on, Wi-Fi/data off and no active default network. Signed iOS runtime behavior is pending. |
+
+The app implementation and inspected Android artifact show no app-initiated collection or sharing. Recheck the final delivered artifacts and any chosen support or store integrations before submitting declarations. The [English privacy draft](PRIVACY_POLICY_EN.md) needs an owner-provided operator, contact, date, and approved hosting URL. Apple and Google require the developer to review their own disclosures and SDKs. Google exempts apps exclusively on its internal testing track from the Data safety section. [Apple App Privacy](https://developer.apple.com/app-store/app-privacy-details/) · [Google Play Data safety](https://support.google.com/googleplay/android-developer/answer/10787469)

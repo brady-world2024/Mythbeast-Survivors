@@ -1,5 +1,5 @@
 extends SceneTree
-## Render-load fixture. Invoke with menu, -1 (idle), 10, 20, 28, or 0 (boss).
+## Render-load fixture. Invoke with menu, -1 (idle), 10, 20, 28, or 0 (boss). Options: basic, elite, advanced, phase1, reduced.
 
 const AppFixture := preload("res://tests/support/app_fixture.gd")
 const Arena := preload("res://features/levels/whispering_grove/whispering_grove.tscn")
@@ -8,6 +8,7 @@ const Actor = preload("res://features/enemies/enemy_actor.gd")
 const Timeline = preload("res://features/levels/run_timeline.gd")
 const Projectile = preload("res://features/combat/arcane_bolt.gd")
 const Comfort = preload("res://features/presentation/comfort.gd")
+const EMERALD := preload("res://data/elites/emerald_slime.tres")
 const BOLT := preload("res://features/combat/arcane_bolt.tscn")
 const SCENES: Array[PackedScene] = [
 	preload("res://features/enemies/forest_slime.tscn"),
@@ -43,7 +44,7 @@ func _run() -> void:
 		root.add_child(_app)
 	else:
 		Comfort.reduced_effects = argument.has("reduced")
-		if not await _prepare_arena(count, boss_phase):
+		if not await _prepare_arena(count, boss_phase, argument):
 			quit(2)
 			return
 	var sample: Array[float] = []
@@ -60,7 +61,7 @@ func _run() -> void:
 	if count == 0 and not _is_boss_phase(boss, boss_phase):
 		return
 	for frame in range(SAMPLE_TICKS):
-		if count > 0 and frame % 30 == 0:
+		if count > 0 and not argument.has("basic") and frame % 30 == 0:
 			_emit_projectile_burst()
 		if count >= 0:
 			_cycle_movement(frame)
@@ -68,7 +69,7 @@ func _run() -> void:
 		await process_frame
 		sample.append(float(Time.get_ticks_usec() - start) * 0.001)
 		var actors := get_nodes_in_group(&"combat_enemies").size()
-		var projectiles := get_nodes_in_group(&"arcane_bolts").size()
+		var projectiles := get_nodes_in_group(&"arcane_bolts").size() + get_nodes_in_group(&"thorn_projectiles").size()
 		active_min = mini(active_min, actors)
 		active_max = maxi(active_max, actors)
 		peak_projectiles = maxi(peak_projectiles, projectiles)
@@ -80,7 +81,7 @@ func _run() -> void:
 		return
 	sample.sort()
 	print("Profile scenario=", scenario, " boss_phase=", boss_phase if count == 0 else 0,
-		" reduced_effects=", Comfort.reduced_effects, " active_min=", active_min, " active_max=", active_max,
+		" options=", argument.slice(1), " reduced_effects=", Comfort.reduced_effects, " active_min=", active_min, " active_max=", active_max,
 		" samples=", SAMPLE_TICKS, " measured_fps=", 1000.0 * SAMPLE_TICKS / sample.reduce(func(sum: float, value: float) -> float: return sum + value, 0.0), " median_ms=", sample[floori(SAMPLE_TICKS * 0.5)],
 		" p95_ms=", sample[floori(float(SAMPLE_TICKS) * 0.95)], " max_ms=", sample.back(),
 		" peak_nodes=", peak_nodes, " peak_projectiles=", peak_projectiles,
@@ -94,17 +95,16 @@ func _run() -> void:
 		quit(0)
 
 
-func _prepare_arena(count: int, boss_phase: int) -> bool:
+func _prepare_arena(count: int, boss_phase: int, options: PackedStringArray) -> bool:
 	_arena = Arena.instantiate() as Node2D
 	root.add_child(_arena)
 	_arena.get_node("%WaveSpawner").stop()
 	_player = _arena.get_node("%Player") as Player
 	_effects = _arena.get_node("%Effects") as Node2D
 	_player.health.configure(2000)
-	for id in [&"arcane_bolt", &"chain_lightning", &"flame_aura", &"frost_touch"]:
-		_player.abilities.apply_upgrade(id)
+	_prepare_build(count, options)
 	if count > 0:
-		_build_enemy_mix(count)
+		_build_enemy_mix(count, options.has("elite"))
 	elif count == 0:
 		var timeline := _arena.get_node("%RunTimeline") as Timeline
 		timeline.advance(180.0)
@@ -123,6 +123,28 @@ func _prepare_arena(count: int, boss_phase: int) -> bool:
 	return true
 
 
+func _prepare_build(count: int, options: PackedStringArray) -> void:
+	if options.has("basic"):
+		return
+	if not options.has("advanced"):
+		for id in [&"arcane_bolt", &"chain_lightning", &"flame_aura", &"frost_touch"]:
+			_player.abilities.apply_upgrade(id)
+		return
+	var abilities := _player.abilities
+	for id in [&"arcane_bolt", &"chain_lightning", &"frost_touch"]:
+		for rank in 3:
+			abilities.apply_upgrade(id)
+	abilities.apply_evolution(&"frozen_storm")
+	var extras: Array = [&"flame_aura", &"iron_guard", &"healing_sprite"] if count == 0 else (
+		[&"spirit_blades", &"thorn_volley", &"meteor_bloom"]
+	)
+	for id in extras:
+		for rank in 3:
+			abilities.apply_upgrade(id)
+	if count == 0:
+		abilities.apply_evolution(&"inferno_barrier")
+
+
 func _is_boss_phase(boss: Node, expected: int) -> bool:
 	if is_instance_valid(boss) and int(boss.get("phase")) == expected:
 		return true
@@ -131,9 +153,13 @@ func _is_boss_phase(boss: Node, expected: int) -> bool:
 	return false
 
 
-func _build_enemy_mix(count: int) -> void:
+func _build_enemy_mix(count: int, include_elite: bool) -> void:
 	for index in range(count):
-		var actor := SCENES[index % SCENES.size()].instantiate() as Actor
+		var elite: bool = include_elite and index == 0
+		var scene := EMERALD.enemy_scene if elite else SCENES[index % SCENES.size()]
+		var actor := scene.instantiate() as Actor
+		if elite:
+			actor.configure_elite(EMERALD)
 		actor.position = Vector2(-155.0 + float(index % 6) * 60.0, -106.0 + floorf(index / 6.0) * 71.0)
 		actor.target = _player
 		actor.configure_spawn(55.0, 1.0, 1.0)

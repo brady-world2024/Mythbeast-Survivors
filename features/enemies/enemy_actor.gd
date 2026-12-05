@@ -2,6 +2,7 @@ extends CharacterBody2D
 ## Shared health, movement, status, and cleanup for ordinary enemies.
 
 const EnemyDefinition = preload("res://data/definitions/enemy_definition.gd")
+const EliteVariantDefinition = preload("res://data/definitions/elite_variant_definition.gd")
 const Health = preload("res://features/combat/health.gd")
 const Player = preload("res://features/player/player.gd")
 const SlowStatus = preload("res://features/combat/slow_status.gd")
@@ -19,6 +20,7 @@ const DISSOLVE_TINT := Color("#eff2c6")
 @onready var _shadow: Sprite2D = $Visual/Shadow
 
 var target: Player
+var elite: EliteVariantDefinition
 
 var _health_scale := 1.0
 var _speed_scale := 1.0
@@ -34,8 +36,18 @@ func configure_spawn(health_multiplier: float, speed_multiplier: float, damage_m
 	_damage_scale = maxf(0.0, damage_multiplier)
 
 
+func configure_elite(variant: EliteVariantDefinition) -> void:
+	elite = variant
+
+
 func _ready() -> void:
-	health.configure(roundi(definition.max_health * _health_scale))
+	var health_scale := elite.health_multiplier if elite != null else 1.0
+	health.configure(roundi(definition.max_health * _health_scale * health_scale))
+	if elite != null:
+		_visual.scale *= elite.visual_scale
+		if elite.body_texture != null:
+			_body.texture = elite.body_texture
+		queue_redraw()
 	health.damaged.connect(_on_damaged)
 	health.depleted.connect(_on_depleted)
 
@@ -81,11 +93,22 @@ func chase(offset: Vector2, stop_distance: float) -> void:
 func damage_player() -> bool:
 	if not valid_target() or not health.is_alive():
 		return false
-	return target.receive_damage(roundi(definition.contact_damage * _damage_scale))
+	return target.receive_damage(contact_damage())
+
+
+func contact_damage() -> int:
+	var scale_factor := elite.damage_multiplier if elite != null else 1.0
+	return roundi(definition.contact_damage * _damage_scale * scale_factor)
+
+
+func xp_reward() -> int:
+	var scale_factor := elite.xp_multiplier if elite != null else 1.0
+	return roundi(definition.xp_reward * scale_factor)
 
 
 func effective_move_speed() -> float:
-	return definition.move_speed * _speed_scale * _slow.multiplier
+	var scale_factor := elite.speed_multiplier if elite != null else 1.0
+	return definition.move_speed * _speed_scale * scale_factor * _slow.multiplier
 
 
 func apply_slow(ratio: float, duration: float, minimum_speed_ratio: float = 0.4) -> void:
@@ -102,6 +125,14 @@ func _update_slow_visual() -> void:
 
 
 func _draw() -> void:
+	if elite != null and health.is_alive():
+		draw_arc(Vector2.ZERO, 27.0, 0.0, TAU, 28, Color(elite.marker_color, 0.85), 3.0, true)
+		var font := ThemeDB.fallback_font
+		var title := tr(elite.display_name)
+		var center := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x * -0.5
+		var caption := Vector2(center, -92.0)
+		draw_string_outline(font, caption, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color("#354b45"))
+		draw_string(font, caption, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, elite.marker_color)
 	if _death_fade > 0.0:
 		var distance := lerpf(24.0, 10.0, _death_fade)
 		var tint := Color(DISSOLVE_TINT, _death_fade * 0.8)

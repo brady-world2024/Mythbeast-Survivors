@@ -1,0 +1,21 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://data/definitions/evolution_definition.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/abilities/inferno_barrier.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"inferno_barrier"
+display_name = "Inferno Barrier"
+description = "Flame Aura gains 15% damage and radius. Taking damage can send out a fire pulse."
+category = "Modifier"
+icon = ExtResource("2")
+max_rank = 1
+enhanced_ability = &"flame_aura"
+prerequisites = {&"flame_aura": 3, &"iron_guard": 3}
+recipe_caption = "Flame Aura 3 + Iron Guard 3"
+damage_multiplier = 1.15
+radius_multiplier = 1.15
+retaliation_damage = 10.0
+retaliation_radius = 100.0
+retaliation_interval = 4.0

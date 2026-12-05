@@ -1,6 +1,9 @@
 extends SceneTree
 
 const SERVICE_PATH := "res://core/persistence/progression_service.gd"
+const SaveStore := preload("res://core/persistence/save_store.gd")
+const TreasureRewards := preload("res://features/progression/treasure_rewards.gd")
+const PlayerScene := preload("res://features/player/player.tscn")
 const GROVE := &"whispering_grove"
 const CAVERNS := &"crystal_caverns"
 const NORMAL := &"normal"
@@ -98,6 +101,7 @@ func _run() -> void:
 		and is_equal_approx(replacement.speed_multiplier, 1.03), "A reloaded profile supplies fresh run IDs and derived bonuses")
 	_check_failure_retry(reloaded, test_dir, replacement.run_id)
 	_check_rank_cap(factory, test_dir.path_join("ranks.json"))
+	_check_chest_currency_cap(factory, test_dir.path_join("capped.json"))
 	_finish()
 
 
@@ -110,17 +114,18 @@ func _check_failure_retry(service: RefCounted, test_dir: String, run_id: int) ->
 		DirAccess.rename_absolute(offline, test_dir)
 		return
 	blocker.close()
-	var result: Dictionary = service.settle(run_id, true, 50, 8, 180.0)
+	var result: Dictionary = service.settle(run_id, true, 50, 8, 180.0, 10)
 	_check(result.status == &"save_failed" and service.balance() == 31, "A failed reward write publishes no currency")
-	_check(service.settle(run_id, false, 50, 8, 180.0).status == &"invalid",
-		"A retry cannot change the pending terminal outcome")
+	_check(service.settle(run_id, false, 50, 8, 180.0, 10).status == &"invalid"
+		and service.settle(run_id, true, 50, 8, 180.0, 20).status == &"invalid",
+		"A retry cannot change the pending terminal outcome or chest award")
 	_check(service.purchase(FOCUS, 2) == &"unaffordable" and service.purchase(BOOTS, 2) == &"unaffordable",
 		"Pending unsaved rewards cannot be spent")
 	_check(DirAccess.remove_absolute(test_dir) == OK and DirAccess.rename_absolute(offline, test_dir) == OK,
 		"The isolated save directory is restored for retry")
-	result = service.settle(run_id, true, 50, 8, 180.0)
-	_check(result.status == &"ok" and result.total == 76
-		and service.settle(run_id, true, 50, 8, 180.0).status == &"duplicate",
+	result = service.settle(run_id, true, 50, 8, 180.0, 10)
+	_check(result.status == &"ok" and result.total == 86 and result.chest_essence == 10
+		and service.settle(run_id, true, 50, 8, 180.0, 10).status == &"duplicate",
 		"A successful retry commits the original reward exactly once")
 
 
@@ -139,6 +144,32 @@ func _check_rank_cap(factory: Script, path: String) -> void:
 		_check(service.purchase(VITALITY, next_rank) == &"ok", "Each valid next rank can be purchased")
 	_check(service.purchase(VITALITY, 6) == &"max_rank" and service.rank(VITALITY) == 5
 		and service.balance() == before - 300, "Five ranks cost 300 total and rank six is rejected")
+
+
+func _check_chest_currency_cap(factory: Script, path: String) -> void:
+	var profile := SaveStore.default_snapshot()
+	profile.profile.star_essence = SaveStore.MAX_CURRENCY - 4
+	if not _check(SaveStore.new(path).save_snapshot(profile), "A saved profile can be near the Essence cap"):
+		return
+	var service: RefCounted = factory.new(path)
+	var run: Dictionary = service.begin_run(GROVE, NORMAL)
+	var player := PlayerScene.instantiate()
+	root.add_child(player)
+	var rewards := TreasureRewards.new(null, int(run.treasure_essence_capacity))
+	var random := RandomNumberGenerator.new()
+	var cache: Dictionary = {}
+	for offer in rewards.roll(player, random, 4):
+		if offer.id == TreasureRewards.ESSENCE_CACHE:
+			cache = offer
+	_check(cache.get("essence") == 4 and rewards.apply(player, cache)
+		and rewards.pending_essence == 4 and not rewards.apply(player, cache),
+		"Default chest rules offer only the Essence that fits and cannot grant it twice")
+	_check(not rewards.roll(player, random, 4).any(func(offer: Dictionary) -> bool:
+		return offer.id == TreasureRewards.ESSENCE_CACHE), "A filled bank has no Cache offer")
+	var result: Dictionary = service.settle(run.run_id, true, 50, 8, 180.0, rewards.pending_essence)
+	_check(result.status == &"ok" and result.earned == 4 and result.chest_essence == 4
+		and result.total == SaveStore.MAX_CURRENCY, "Settlement honors the confirmed Cache within the persisted cap")
+	player.free()
 
 
 func _check(condition: bool, message: String) -> bool:

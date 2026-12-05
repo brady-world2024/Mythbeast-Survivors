@@ -27,3 +27,46 @@ static func nearest(
 			best = enemy
 			best_distance = distance
 	return best
+
+
+static func densest(
+	candidates: Array[Node], origin: Vector2, cast_range: float, impact_radius: float,
+) -> Node2D:
+	var enemies: Array[Node2D] = []
+	for candidate in candidates:
+		var enemy := candidate as Node2D
+		if living_health(enemy) != null:
+			enemies.append(enemy)
+	var best: Node2D
+	var best_count := 0
+	var best_distance := INF
+	var cast_range_squared := cast_range * cast_range
+	var impact_radius_squared := impact_radius * impact_radius
+	for enemy in enemies:
+		var center := enemy.global_position
+		var distance := origin.distance_squared_to(center)
+		if distance > cast_range_squared:
+			continue
+		var count := 0
+		for neighbor in enemies:
+			if center.distance_squared_to(neighbor.global_position) <= impact_radius_squared:
+				count += 1
+		if count > best_count or (count == best_count and distance < best_distance):
+			best = enemy
+			best_count = count
+			best_distance = distance
+	return best
+
+
+static func damage_area(candidates: Array[Node], origin: Vector2, radius: float, amount: int) -> int:
+	if radius <= 0.0 or amount <= 0:
+		return 0
+	var hits := 0
+	var radius_squared := radius * radius
+	for candidate in candidates:
+		var enemy := candidate as Node2D
+		var health := living_health(enemy)
+		if health != null and origin.distance_squared_to(enemy.global_position) <= radius_squared:
+			health.damage(amount)
+			hits += 1
+	return hits

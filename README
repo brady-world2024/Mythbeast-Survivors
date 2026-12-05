@@ -19,7 +19,10 @@ Whispering Grove
 
   Survive three escalating waves of Forest Slimes, Swift Fanglings, and Moss
   Golems. Your hero casts Arcane Bolt automatically. Collect XP crystals to
-  choose among six run upgrades. Pause and upgrade selection freeze the clock.
+  choose from ten base abilities and keep up to six in one run. Eligible
+  builds can choose Frozen Storm or Inferno Barrier. Defeat Emerald Slime or
+  Royal Fangling and approach the treasure chest for one reward. Pause and
+  reward selection freeze the clock.
   At 03:00, defeat the Ancient Grove Beast to win. Move out of the circular
   stomp or the charge lane before the warning resolves. Play Again starts a
   fresh run after victory, and Try Again restarts after defeat.
@@ -82,9 +85,11 @@ Development checks
   combat, progression, survival, persistent replay, save recovery, and combat feedback
   checks. CI also checks the native build scripts' shell syntax. The second
   command runs every smoke suite, including audio, touch layout,
-  save recovery, and purchase failure handling. Both isolate test profiles
+  save recovery, and purchase failure handling. Both include M9 skills,
+  evolutions, elite schedules, treasure settlement, and guardian matchups. Both isolate test profiles
   from the player's save.
-  Add critical regressions to the gate when related behavior changes.
+  Add critical regressions to the gate when related behavior changes. See
+  docs/M9_TEST_REPORT.md for rendered gameplay and performance commands.
 
 Engine attribution
 

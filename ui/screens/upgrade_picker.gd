@@ -7,6 +7,8 @@ const Comfort = preload("res://features/presentation/comfort.gd")
 const UpgradeCard = preload("res://ui/components/upgrade_card.gd")
 const PANEL_WIDTH := 476.0
 
+@export var treasure_mode := false
+
 @onready var _center: CenterContainer = %UpgradeCenter
 @onready var _panel: PanelContainer = %UpgradePanel
 @onready var _buttons: Array[UpgradeCard] = [%Choice1, %Choice2, %Choice3]
@@ -18,8 +20,14 @@ var _entrance: Tween
 
 
 func _ready() -> void:
-	%UpgradeHeading.text = tr(English.UPGRADE_HEADING)
-	%UpgradeSubtitle.text = tr(English.UPGRADE_SUBTITLE)
+	%UpgradeHeading.text = tr(English.TREASURE_HEADING if treasure_mode else English.UPGRADE_HEADING)
+	%UpgradeSubtitle.text = tr(English.TREASURE_SUBTITLE if treasure_mode else English.UPGRADE_SUBTITLE)
+	if treasure_mode:
+		var panel_style := _panel.get_theme_stylebox(&"panel").duplicate() as StyleBoxFlat
+		panel_style.bg_color = Color("#fff1cf")
+		panel_style.border_color = Color("#bd8246")
+		_panel.add_theme_stylebox_override(&"panel", panel_style)
+		%UpgradeHeading.add_theme_color_override(&"font_color", Color("#70482f"))
 	for index in _buttons.size():
 		_buttons[index].pressed.connect(_select.bind(index))
 	_center.resized.connect(_resize_panel)
@@ -34,7 +42,7 @@ func present(cards: Array[Dictionary]) -> void:
 			continue
 		var button := _buttons[_offered_ids.size()]
 		_offered_ids.append(id)
-		button.configure(card)
+		button.configure(card, treasure_mode)
 		if _offered_ids.size() == _buttons.size():
 			break
 
@@ -58,6 +66,9 @@ func dismiss() -> void:
 	_offer_version += 1
 	_selection_locked = true
 	_offered_ids.clear()
+	if _entrance != null:
+		_entrance.kill()
+		_entrance = null
 	hide()
 
 

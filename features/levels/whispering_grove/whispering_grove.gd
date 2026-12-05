@@ -3,12 +3,15 @@ extends Node2D
 signal back_requested
 signal restart_requested
 signal stages_requested
+signal elite_defeated(variant: EliteVariantDefinition, world_position: Vector2)
 
-enum RunState { PLAYING, PAUSED, CHOOSING_UPGRADE, ENDED }
+enum RunState { PLAYING, PAUSED, CHOOSING_UPGRADE, ENDED, CHOOSING_TREASURE }
 
 const English = preload("res://data/localization/english.gd")
+const EvolutionDefinition = preload("res://data/definitions/evolution_definition.gd")
 const BasicAttack = preload("res://features/combat/basic_attack.gd")
 const Player = preload("res://features/player/player.gd")
+const EliteVariantDefinition = preload("res://data/definitions/elite_variant_definition.gd")
 const EnemyActor = preload("res://features/enemies/enemy_actor.gd")
 const WaveSpawner = preload("res://features/enemies/wave_spawner.gd")
 const LevelDefinition = preload("res://data/definitions/level_definition.gd")
@@ -16,6 +19,9 @@ const DifficultyDefinition = preload("res://data/definitions/difficulty_definiti
 const RunTimeline = preload("res://features/levels/run_timeline.gd")
 const Progression = preload("res://features/progression/progression.gd")
 const XpGem = preload("res://features/progression/xp_gem.gd")
+const TreasureChest = preload("res://features/progression/treasure_chest.gd")
+const TreasureRewards = preload("res://features/progression/treasure_rewards.gd")
+const TreasureRewardRules = preload("res://data/definitions/treasure_reward_rules.gd")
 const UpgradePicker = preload("res://ui/screens/upgrade_picker.gd")
 const FloatingStick = preload("res://ui/components/floating_stick.gd")
 const GroveHud = preload("res://ui/hud/grove_hud.gd")
@@ -24,18 +30,23 @@ const RunRewards = preload("res://ui/components/run_rewards.gd")
 const CombatFeedback = preload("res://features/presentation/combat_feedback.gd")
 const Feedback = preload("res://features/presentation/feedback.gd")
 const XP_GEM_SCENE = preload("res://features/progression/xp_gem.tscn")
+const CHEST_SCENE = preload("res://features/progression/treasure_chest.tscn")
 const MAX_ACTIVE_GEMS := 48
 
 @export var definition: LevelDefinition
 @export var upgrade_seed := 0
+@export var treasure_reward_rules: TreasureRewardRules = preload("res://data/progression/treasure_reward_rules.tres")
 
 @onready var _player: Player = %Player
 @onready var _spawner: WaveSpawner = %WaveSpawner
 @onready var _timeline: RunTimeline = %RunTimeline
 @onready var _progression: Progression = %Progression
 @onready var _picker: UpgradePicker = %UpgradePicker
+@onready var _treasure_picker: UpgradePicker = %TreasurePicker
 @onready var _rewards: Node2D = %Rewards
+@onready var _chests: Node2D = %Chests
 @onready var _hud: GroveHud = %HUD
+@onready var _movement_area: Control = _hud.get_node("%MovementArea")
 @onready var _feedback: CombatFeedback = %CombatFeedback
 @onready var _camera: Camera2D = $World/Camera2D
 @onready var _walls: StaticBody2D = $World/ArenaBounds
@@ -52,6 +63,10 @@ var _state := RunState.PLAYING
 var _transition_requested := false
 var _upgrade_random := RandomNumberGenerator.new()
 var _offered_ids: Array[StringName] = []
+var _treasure_offer: Dictionary[StringName, Dictionary] = {}
+var _pending_chests: Array[int] = []
+var _treasure_rewards: TreasureRewards
+var _selection_scheduled := false
 var _boss: CharacterBody2D
 var _meadow: GroveMeadow
 var _field_bounds := Rect2()
@@ -64,6 +79,7 @@ var _settle: Callable
 var _reward_panel: RunRewards
 var _reward_saved := false
 var _run_won := false
+var _settlement_chest_essence := 0
 
 
 func configure_run(setup: Dictionary, settle_run: Callable) -> void:
@@ -78,6 +94,7 @@ func configure_run(setup: Dictionary, settle_run: Callable) -> void:
 
 func _ready() -> void:
 	_feedback.camera = _camera
+	_treasure_rewards = TreasureRewards.new(treasure_reward_rules, int(_run_setup.get("treasure_essence_capacity", -1)))
 	if not _run_setup.is_empty():
 		_player.initialize_run_bonuses(int(_run_setup["bonus_hp"]), float(_run_setup["magic_multiplier"]),
 			float(_run_setup["speed_multiplier"]))
@@ -92,25 +109,30 @@ func _ready() -> void:
 	_hud.set_level_name(definition.display_name)
 	_spawner.minimum_spawn_distance = definition.minimum_spawn_distance
 	_spawner.spawned.connect(_track_enemy_reward)
+	elite_defeated.connect(_drop_treasure)
+	_spawner.configure_elites(definition.elite_encounters, definition.max_active_elites)
 	_timeline.wave_changed.connect(_apply_wave)
 	_timeline.boss_intro_started.connect(_begin_boss_intro)
 	_timeline.begin(definition)
 	_update_clock()
 	var basic_attack := _player.get_node("BasicAttack") as BasicAttack
 	basic_attack.projectile_parent = %Effects
+	_player.abilities.projectile_parent = %Effects
 	_player.health.changed.connect(_hud.set_health)
 	_player.health.damaged.connect(_on_actor_hit.bind(_player, true))
 	_player.health.depleted.connect(_show_game_over)
 	_hud.set_health(_player.health.current, _player.health.maximum)
 	_progression.changed.connect(_hud.set_progress)
-	_progression.upgrades_pending.connect(_offer_next_upgrade)
+	_progression.upgrades_pending.connect(_schedule_selection)
 	_hud.set_progress(_progression.current_xp, _progression.required_xp, _progression.level)
 	_picker.selected.connect(_select_upgrade)
+	_treasure_picker.selected.connect(_select_treasure)
 	if upgrade_seed == 0:
 		_upgrade_random.randomize()
 	else:
 		_upgrade_random.seed = upgrade_seed
-	_stick.touch_region = _hud.get_node("%MovementArea")
+	_stick.touch_region = _movement_area
+	_movement_area.resized.connect(_retain_chests)
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	%PauseHeading.text = tr(English.PAUSED)
 	_resume.text = tr(English.RESUME)
@@ -139,7 +161,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if get_tree().paused:
+	if get_tree().paused or _transition_requested:
 		return
 	var direction := _stick.direction
 	if direction.is_zero_approx():
@@ -147,7 +169,9 @@ func _physics_process(delta: float) -> void:
 	_player.move_direction = direction
 	_timeline.advance(delta)
 	_update_clock()
-	if _timeline.phase == RunTimeline.Phase.BOSS_INTRO:
+	if _timeline.phase == RunTimeline.Phase.SURVIVAL:
+		_spawner.advance_elites(_timeline.elapsed)
+	elif _timeline.phase == RunTimeline.Phase.BOSS_INTRO:
 		_continue_boss_intro(delta)
 
 
@@ -180,9 +204,7 @@ func _set_paused(value: bool) -> void:
 	elif not value and _state == RunState.PAUSED:
 		_state = RunState.PLAYING
 		_pause_overlay.hide()
-		_offer_next_upgrade()
-		if _state == RunState.PLAYING:
-			_set_world_paused(false, _pause_button)
+		_present_next_selection()
 
 
 func _set_world_paused(value: bool, focus_target: Control = null) -> void:
@@ -203,9 +225,20 @@ func _show_game_over() -> void:
 
 func _finish_run(panel: Control, focus: Button) -> void:
 	_state = RunState.ENDED
+	_player.get_node("BasicAttack").set_physics_process(false)
+	_player.abilities.stop()
+	_clear_projectiles()
 	_offered_ids.clear()
+	_treasure_offer.clear()
+	_pending_chests.clear()
 	_picker.dismiss()
+	_treasure_picker.dismiss()
+	_settlement_chest_essence = _treasure_rewards.pending_essence
+	_treasure_rewards = null
+	for chest in _chests.get_children():
+		chest.queue_free()
 	_spawner.stop()
+	_spawner.clear_elites()
 	_hud.hide_boss_warning()
 	_update_clock()
 	_pause_panel.hide()
@@ -226,7 +259,9 @@ func _finish_run(panel: Control, focus: Button) -> void:
 func _settle_rewards() -> void:
 	if _reward_saved or _state != RunState.ENDED or not _settle.is_valid():
 		return
-	var receipt: Dictionary = _settle.call(run_id, _run_won, _timeline.enemies_defeated, _progression.level, _timeline.elapsed)
+	var receipt: Dictionary = _settle.call(
+		run_id, _run_won, _timeline.enemies_defeated, _progression.level, _timeline.elapsed, _settlement_chest_essence
+	)
 	var status: StringName = receipt.get("status", &"invalid")
 	_reward_saved = status == &"ok" or status == &"duplicate"
 	_reward_panel.show_receipt(receipt, _run_won)
@@ -261,8 +296,14 @@ func _update_clock() -> void:
 func _begin_boss_intro() -> void:
 	_spawner.stop()
 	_spawner.clear_enemies()
-	# Existing shots belong to the survival phase and must not fire into the introduction.
+	_player.abilities.clear_transient_effects()
+	_clear_projectiles()
+
+
+func _clear_projectiles() -> void:
 	for effect in %Effects.get_children():
+		effect.hide()
+		effect.set_physics_process(false)
 		effect.queue_free()
 
 
@@ -341,6 +382,9 @@ func _complete_victory() -> void:
 func _track_enemy_reward(enemy: EnemyActor) -> void:
 	enemy.health.damaged.connect(_on_actor_hit.bind(enemy, false))
 	enemy.health.depleted.connect(_drop_xp.bind(enemy), CONNECT_ONE_SHOT)
+	if enemy.elite != null:
+		Feedback.sound(self, &"boss_phase")
+		_feedback.sparkle(enemy.global_position)
 
 
 func _on_actor_hit(amount: int, actor: Node2D, hero: bool) -> void:
@@ -355,14 +399,16 @@ func _on_boss_cue(cue: StringName) -> void:
 
 
 func _drop_xp(enemy: EnemyActor) -> void:
-	if _timeline.phase != RunTimeline.Phase.SURVIVAL or _transition_requested:
+	if _timeline.phase != RunTimeline.Phase.SURVIVAL or _transition_requested or enemy.is_queued_for_deletion():
 		return
-	_timeline.record_enemy_defeat()
+	_timeline.record_enemy_defeat(enemy.elite != null)
+	if enemy.elite != null:
+		elite_defeated.emit(enemy.elite, enemy.global_position)
 	_feedback.sparkle(enemy.global_position, true)
 	Feedback.sound(self, &"enemy_death")
-	if enemy.definition.xp_reward <= 0:
+	var reward := enemy.xp_reward()
+	if reward <= 0:
 		return
-	var reward := enemy.definition.xp_reward
 	var position := _rewards.to_local(enemy.global_position)
 	if _rewards.get_child_count() >= MAX_ACTIVE_GEMS:
 		# Consolidate uncollected rewards to keep the arena's pickup count bounded.
@@ -387,27 +433,74 @@ func _drop_xp(enemy: EnemyActor) -> void:
 
 
 func _collect_xp(amount: int, gem: XpGem) -> void:
+	if _timeline.is_finished() or _transition_requested:
+		return
 	_feedback.sparkle(gem.global_position)
 	Feedback.sound(self, &"xp_pickup")
 	_progression.grant_xp(amount)
 
 
-func _offer_next_upgrade() -> void:
-	if _state != RunState.PLAYING and _state != RunState.CHOOSING_UPGRADE:
+func _drop_treasure(variant: EliteVariantDefinition, world_position: Vector2) -> void:
+	if not variant.drops_treasure or _timeline.is_finished() or _transition_requested:
 		return
-	if not _offered_ids.is_empty():
+	var chest := CHEST_SCENE.instantiate() as TreasureChest
+	var safe_bounds := _chest_drop_bounds()
+	if safe_bounds.has_area():
+		world_position = world_position.clamp(safe_bounds.position, safe_bounds.end)
+	chest.position = _chests.to_local(world_position)
+	chest.setup(_player, _player.health)
+	chest.collected.connect(_collect_treasure.bind(chest), CONNECT_ONE_SHOT)
+	_chests.add_child(chest)
+	_feedback.sparkle(world_position)
+
+
+func _collect_treasure(chest: TreasureChest) -> void:
+	if _timeline.is_finished() or _transition_requested:
 		return
-	if _progression.pending_upgrades == 0:
-		_finish_upgrades()
+	_feedback.sparkle(chest.global_position, true)
+	Feedback.sound(self, &"purchase")
+	_pending_chests.append(chest.get_instance_id())
+	_schedule_selection()
+
+
+func _schedule_selection() -> void:
+	if _selection_scheduled or _state == RunState.PAUSED or _state == RunState.ENDED or _transition_requested:
 		return
-	var choices := _player.abilities.roll_choices(_upgrade_random)
+	# Pausing here would skip other pickups still due in the same physics step.
+	_selection_scheduled = true
+	_present_next_selection.call_deferred()
+
+
+func _present_next_selection() -> void:
+	_selection_scheduled = false
+	if _state == RunState.PAUSED or _state == RunState.ENDED or _transition_requested:
+		return
+	if not _offered_ids.is_empty() or not _treasure_offer.is_empty():
+		return
+	if _progression.pending_upgrades > 0 and _offer_next_upgrade():
+		return
+	while not _pending_chests.is_empty():
+		var cards := _treasure_rewards.roll(_player, _upgrade_random)
+		if cards.is_empty():
+			_pending_chests.pop_front()
+			continue
+		for card in cards:
+			_treasure_offer[card.id] = card
+		_present_picker(_treasure_picker, cards, RunState.CHOOSING_TREASURE)
+		return
+	_state = RunState.PLAYING
+	_set_world_paused(false, _pause_button)
+
+
+func _offer_next_upgrade() -> bool:
+	var choices := _player.abilities.roll_upgrade_choices(_upgrade_random)
 	if choices.is_empty():
 		while _progression.consume_upgrade():
 			pass
-		_finish_upgrades()
-		return
+		return false
 	var cards: Array[Dictionary] = []
 	for ability in choices:
+		var evolution := ability as EvolutionDefinition
 		var next_rank := _player.abilities.rank_of(ability.id) + 1
 		_offered_ids.append(ability.id)
 		cards.append({
@@ -417,30 +510,49 @@ func _offer_next_upgrade() -> void:
 			"rank": next_rank,
 			"max_rank": ability.max_rank,
 			"icon": ability.icon,
-			"detail": ability.describe_rank(next_rank),
+			"detail": tr(evolution.recipe_caption) if evolution != null else ability.describe_rank(next_rank),
+			"badge": tr(English.EVOLUTION_BADGE) if evolution != null else "",
 		})
-	_state = RunState.CHOOSING_UPGRADE
-	_set_world_paused(true)
-	_picker.present(cards)
+	_present_picker(_picker, cards, RunState.CHOOSING_UPGRADE)
 	Feedback.sound(self, &"level_up")
+	return true
+
+
+func _present_picker(picker: UpgradePicker, cards: Array[Dictionary], state: RunState) -> void:
+	_state = state
+	if not get_tree().paused:
+		_set_world_paused(true)
+	picker.present(cards)
 
 
 func _select_upgrade(id: StringName) -> void:
 	if _state != RunState.CHOOSING_UPGRADE or not _offered_ids.has(id):
 		return
 	_offered_ids.clear()
-	if _player.abilities.apply_upgrade(id):
-		_progression.consume_upgrade()
-		Feedback.sound(self, &"upgrade_pick")
-	_offer_next_upgrade.call_deferred()
-
-
-func _finish_upgrades() -> void:
-	if _state != RunState.CHOOSING_UPGRADE:
-		return
 	_picker.dismiss()
-	_state = RunState.PLAYING
-	_set_world_paused(false, _pause_button)
+	var evolved := _player.abilities.apply_evolution(id)
+	if evolved or _player.abilities.apply_upgrade(id):
+		_progression.consume_upgrade()
+		Feedback.sound(self, &"chain" if evolved else &"upgrade_pick")
+		if evolved:
+			_feedback.sparkle(_player.global_position, true)
+	_schedule_selection()
+
+
+func _select_treasure(id: StringName) -> void:
+	if _state != RunState.CHOOSING_TREASURE or not _treasure_offer.has(id) or _pending_chests.is_empty():
+		return
+	var card := _treasure_offer[id]
+	_treasure_offer.clear()
+	_treasure_picker.dismiss()
+	var chest_id: int = _pending_chests.pop_front()
+	if _treasure_rewards.apply(_player, card):
+		Feedback.sound(self, &"upgrade_pick")
+		if id == TreasureRewards.HEALING_DEW or id == TreasureRewards.ARCANE_SURGE:
+			_feedback.sparkle(_player.global_position)
+	elif not _timeline.is_finished():
+		_pending_chests.push_front(chest_id)
+	_schedule_selection()
 
 
 func _request_menu() -> void:
@@ -508,9 +620,30 @@ func _retain_field_contents(bounds: Rect2) -> void:
 	var pickup_bounds := bounds.grow(-1.0)
 	for gem in %Rewards.get_children():
 		gem.global_position = gem.global_position.clamp(pickup_bounds.position, pickup_bounds.end)
+	_retain_chests()
 	for effect in %Effects.get_children():
 		if not bounds.has_point(effect.global_position):
 			effect.queue_free()
+
+
+func _chest_drop_bounds() -> Rect2:
+	var bounds := _field_bounds.grow(-TreasureChest.FOOTPRINT)
+	var play_area := _movement_area.get_global_rect()
+	if not play_area.has_area():
+		return bounds
+	var view_top := _field_bounds.position.y
+	var top := maxf(bounds.position.y, view_top + play_area.position.y / _camera.zoom.y + TreasureChest.TOP_CLEARANCE)
+	var bottom := minf(bounds.end.y, view_top + play_area.end.y / _camera.zoom.y - TreasureChest.FOOTPRINT)
+	if bottom <= top:
+		return bounds
+	return Rect2(bounds.position.x, top, bounds.size.x, bottom - top)
+
+
+func _retain_chests() -> void:
+	var bounds := _chest_drop_bounds()
+	if bounds.has_area():
+		for chest: TreasureChest in _chests.get_children():
+			chest.global_position = chest.global_position.clamp(bounds.position, bounds.end)
 
 
 func _clear_movement() -> void:

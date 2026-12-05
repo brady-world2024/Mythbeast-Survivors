@@ -133,18 +133,25 @@ func begin_run(stage_id: StringName, difficulty_id: StringName) -> Dictionary:
 		&"bonus_hp": bonuses.maximum_health,
 		&"magic_multiplier": 1.0 + bonuses.magic_damage * 0.01,
 		&"speed_multiplier": 1.0 + bonuses.movement_speed * 0.01,
+		&"treasure_essence_capacity": SaveStore.MAX_CURRENCY - balance(),
 	}
 
 
-func settle(run_id: int, victory: bool, kills: int, level: int, active_seconds: float) -> Dictionary:
+func settle(
+	run_id: int, victory: bool, kills: int, level: int, active_seconds: float, pending_chest_essence: int = 0
+) -> Dictionary:
 	if run_id <= 0:
 		return _result(&"invalid")
 	if run_id <= _last_settled_run():
 		return _result(&"duplicate")
-	if run_id != _active_run_id or not _valid_outcome(victory, kills, level, active_seconds):
+	if run_id != _active_run_id or not _valid_outcome(victory, kills, level, active_seconds) \
+		or pending_chest_essence < 0 or pending_chest_essence > SaveStore.MAX_CURRENCY:
 		return _result(&"invalid")
 
-	var outcome := {"victory": victory, "kills": kills, "level": level, "seconds": active_seconds}
+	var outcome := {
+		"victory": victory, "kills": kills, "level": level,
+		"seconds": active_seconds, "chest_essence": pending_chest_essence,
+	}
 	if not _pending_outcome.is_empty() and _pending_outcome != outcome:
 		return _result(&"invalid")
 	_pending_outcome = outcome
@@ -153,7 +160,9 @@ func settle(run_id: int, victory: bool, kills: int, level: int, active_seconds: 
 	var next := _snapshot.duplicate(true)
 	var prior := balance()
 	var reward: int = REWARDS.calculate(victory, kills, active_seconds, _active_difficulty.reward_multiplier)
-	next.profile.star_essence = clampi(prior + reward, prior, SaveStore.MAX_CURRENCY)
+	var chest_earned := mini(pending_chest_essence, SaveStore.MAX_CURRENCY - prior)
+	var base_earned := clampi(reward, 0, SaveStore.MAX_CURRENCY - prior - chest_earned)
+	next.profile.star_essence = prior + base_earned + chest_earned
 	next.settlement.last_run_id = run_id
 	_update_record(next, victory, kills, level, active_seconds)
 	if not _save(next):
@@ -163,7 +172,9 @@ func settle(run_id: int, victory: bool, kills: int, level: int, active_seconds: 
 	_active_run_id = 0
 	_active_stage = null
 	_active_difficulty = null
-	return _result(&"ok", balance() - prior, not hard_was_unlocked and difficulty_unlocked(HARD.id))
+	var receipt := _result(&"ok", balance() - prior, not hard_was_unlocked and difficulty_unlocked(HARD.id))
+	receipt["chest_essence"] = chest_earned
+	return receipt
 
 
 func purchase(id: StringName, requested_rank: int) -> StringName:

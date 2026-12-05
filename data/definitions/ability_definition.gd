@@ -6,6 +6,7 @@ extends Resource
 @export_multiline var description: String
 @export_enum("Automatic", "Modifier", "Passive") var category := "Automatic"
 @export var icon: Texture2D
+@export var effect_script: Script
 @export_range(0, 5) var starting_rank: int = 0
 @export_range(1, 5) var max_rank: int = 5
 @export var available := true

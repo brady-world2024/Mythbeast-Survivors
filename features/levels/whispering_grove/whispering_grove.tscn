@@ -77,6 +77,9 @@ script = ExtResource("12_feedback")
 [node name="Rewards" type="Node2D" parent="World"]
 unique_name_in_owner = true
 
+[node name="Chests" type="Node2D" parent="World"]
+unique_name_in_owner = true
+
 [node name="Progression" type="Node" parent="World"]
 unique_name_in_owner = true
 script = ExtResource("8_progression")
@@ -304,3 +307,7 @@ theme_type_variation = &"SecondaryButton"
 
 [node name="UpgradePicker" parent="Interface" instance=ExtResource("9_upgrades")]
 unique_name_in_owner = true
+
+[node name="TreasurePicker" parent="Interface" instance=ExtResource("9_upgrades")]
+unique_name_in_owner = true
+treasure_mode = true

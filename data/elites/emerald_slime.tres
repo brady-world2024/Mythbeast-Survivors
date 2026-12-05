@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+[ext_resource type="Script" path="res://data/definitions/elite_variant_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://features/enemies/forest_slime.tscn" id="2"]
+[ext_resource type="Texture2D" path="res://assets/creatures/emerald_slime.svg" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = &"emerald_slime"
+display_name = "Emerald Slime"
+enemy_scene = ExtResource("2")
+body_texture = ExtResource("3")
+marker_color = Color(0.75, 1, 0.69, 1)
+visual_scale = 1.29
+clearance_radius = 26.0
+health_multiplier = 3.0
+speed_multiplier = 0.9
+damage_multiplier = 1.3
+xp_multiplier = 3.0
+warning_seconds = 0.32

@@ -7,7 +7,7 @@
 script = ExtResource("1_definition")
 id = &"frost_touch"
 display_name = "Frost Touch"
-description = "Slow enemies with icy attacks."
+description = "Slow enemies hit by Arcane Bolt."
 category = "Modifier"
 icon = ExtResource("2_icon")
 starting_rank = 0

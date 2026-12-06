@@ -199,7 +199,8 @@ func _replace_screen(next: Node, destination: Screen) -> void:
 	_screen = next
 	_active_route = destination
 	_host.add_child(_screen)
-	_audio_feedback.enter_scene(&"grove" if destination == Screen.GROVE else &"menu")
+	var mood: StringName = next.call(&"music_mood") if destination == Screen.GROVE else &"menu"
+	_audio_feedback.enter_scene(mood)
 	if not settings_saved and destination == Screen.MENU:
 		_screen.call(&"show_settings_error")
 	if _audio_enabled:

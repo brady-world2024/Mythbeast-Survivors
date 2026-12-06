@@ -5,6 +5,7 @@ const LevelDefinition = preload("res://data/definitions/level_definition.gd")
 
 @export var id: StringName
 @export var display_name: String
+@export_multiline var description: String
 @export var illustration: Texture2D
 @export var available := false
 @export_file("*.tscn") var scene_path: String
@@ -12,6 +13,7 @@ const LevelDefinition = preload("res://data/definitions/level_definition.gd")
 @export var requires_stage: StringName
 @export var requires_difficulty: StringName
 @export var lock_reason: String
+@export var difficulty_requirements: Dictionary[StringName, StringName] = {}
 
 var scene: PackedScene:
 	get:

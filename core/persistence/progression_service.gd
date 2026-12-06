@@ -1,6 +1,7 @@
 extends RefCounted
 ## Owns the validated profile and publishes changes only after a successful save.
 
+const English = preload("res://data/localization/english.gd")
 const SaveStore = preload("res://core/persistence/save_store.gd")
 const CharacterRoster = preload("res://data/character_roster.gd")
 const CharacterDefinition = preload("res://data/definitions/character_definition.gd")
@@ -171,15 +172,37 @@ func stage_unlocked(stage_id: StringName) -> bool:
 	return stage != null and _requirements_met(stage.requires_stage, stage.requires_difficulty)
 
 
-func difficulty_unlocked(difficulty_id: StringName) -> bool:
-	var difficulty := difficulty_definition(difficulty_id)
-	return difficulty != null and _requirements_met(difficulty.requires_stage, difficulty.requires_difficulty)
+func difficulty_unlocked(difficulty_id: StringName, stage_id: StringName = GROVE.id) -> bool:
+	var stage := stage_definition(stage_id)
+	if stage == null or difficulty_definition(difficulty_id) == null or not stage_unlocked(stage_id):
+		return false
+	var prerequisite: StringName = stage.difficulty_requirements.get(difficulty_id, &"")
+	return prerequisite.is_empty() or _requirements_met(stage_id, prerequisite)
+
+
+func difficulty_lock_reason(stage_id: StringName, difficulty_id: StringName) -> String:
+	var stage := stage_definition(stage_id)
+	if stage == null:
+		return ""
+	var prerequisite := difficulty_definition(stage.difficulty_requirements.get(difficulty_id, &""))
+	if prerequisite == null:
+		return ""
+	return tr(English.CLEAR_STAGE_REQUIREMENT) % [tr(stage.display_name), tr(prerequisite.display_name)]
+
+
+func _eligible_stage_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for stage in stages():
+		if stage.available and stage_unlocked(stage.id):
+			ids.append(stage.id)
+	return ids
 
 
 func can_start(stage_id: StringName, difficulty_id: StringName) -> bool:
 	var stage := stage_definition(stage_id)
 	if stage == null or not stage.available or stage.level_definition == null \
-		or not stage_unlocked(stage_id) or not difficulty_unlocked(difficulty_id):
+		or stage.level_definition.id != stage_id or not stage.level_definition.is_playable() \
+		or not difficulty_unlocked(difficulty_id, stage_id):
 		return false
 	var scene := stage.scene
 	return scene != null and scene.can_instantiate()
@@ -235,7 +258,9 @@ func settle(
 		return _result(&"invalid")
 	_pending_outcome = outcome
 
-	var hard_was_unlocked := difficulty_unlocked(HARD.id)
+	var stage_id := _active_stage.id
+	var hard_was_unlocked := difficulty_unlocked(HARD.id, stage_id)
+	var stages_before := _eligible_stage_ids()
 	var next := _snapshot.duplicate(true)
 	var prior := balance()
 	var reward: int = REWARDS.calculate(victory, kills, active_seconds, _active_difficulty.reward_multiplier)
@@ -257,7 +282,12 @@ func settle(
 	_active_character_id = &""
 	_active_stage = null
 	_active_difficulty = null
-	var receipt := _result(&"ok", balance() - prior, not hard_was_unlocked and difficulty_unlocked(HARD.id))
+	var receipt := _result(&"ok", balance() - prior, not hard_was_unlocked and difficulty_unlocked(HARD.id, stage_id))
+	var newly_unlocked := PackedStringArray()
+	for id in _eligible_stage_ids():
+		if not stages_before.has(id):
+			newly_unlocked.append(stage_definition(id).display_name)
+	receipt["unlocked_stage_names"] = newly_unlocked
 	receipt["chest_essence"] = chest_earned
 	return receipt
 

@@ -58,7 +58,7 @@ func _create_options() -> void:
 		card.name = String(id).to_pascal_case()
 		%Stages.add_child(card)
 		_stage_buttons[id] = card
-		var reason := tr(String(stage.get(&"lock_reason"))) if not playable else ""
+		var reason := tr(String(stage.get(&"lock_reason"))) if not playable else tr(String(stage.get(&"description")))
 		if reason == tr(status):
 			reason = ""
 		if status == English.LOCKED and reason.is_empty():
@@ -112,7 +112,7 @@ func _refresh_selection() -> void:
 		var button := _difficulty_buttons[id]
 		var title := tr(String(difficulty.get(&"display_name")))
 		var unlocked := _can_start(selected_stage_id, id)
-		var reason := tr(String(difficulty.get(&"lock_reason")))
+		var reason := String(service.call(&"difficulty_lock_reason", selected_stage_id, id))
 		button.disabled = not unlocked
 		button.set_pressed_no_signal(id == selected_difficulty_id)
 		button.text = title if unlocked else "%s · %s" % [title, tr(English.LOCKED)]

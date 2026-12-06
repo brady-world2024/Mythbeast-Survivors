@@ -2,7 +2,9 @@
 
 [SaveStore](../core/persistence/save_store.gd) reads `user://savegame.json` and its validated backup. A write serializes a temporary file, validates it by reading it back, preserves a usable prior snapshot, and replaces the primary. [ProgressionService](../core/persistence/progression_service.gd) publishes the new in-memory state only after the write succeeds.
 
-M10 uses schema 2. It keeps the original `profile`, `settings`, and `settlement` sections and adds `character_progress` with `unlocked_characters`, `last_selected_character`, and `records`.
+M11 retains schema 2. It keeps the original `profile`, `settings`, and `settlement` sections and the M10 `character_progress` section with `unlocked_characters`, `last_selected_character`, and `records`.
+
+Crystal Caverns uses its original catalog ID, `crystal_caverns`. Access is derived from existing Whispering Grove Normal victories. Difficulty and hero records are keyed independently within each stage. Stage and difficulty unlocks need no separate flags. Staged commits validate the exact serialized bytes and parse the snapshot before promotion. Fractional survival records retain JSON floating-point precision through the transaction and backup.
 
 - A v1 primary or backup is read as a schema 2 in-memory snapshot. It defaults to Aster unlocked and selected. Merely opening a valid v1 save preserves its file bytes. A successful later transaction writes the upgraded schema.
 - The migration retains existing Star Essence, permanent ranks, global stage records, difficulty progress, audio settings, comfort preference when present, and the last settlement ID.

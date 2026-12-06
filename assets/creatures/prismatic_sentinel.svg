@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="99" viewBox="0 0 216 198">
+  <title>Prismatic Sentinel</title>
+  <defs>
+    <linearGradient id="stone" x2="0.22" y2="1">
+      <stop stop-color="#e2d2ef"/>
+      <stop offset=".53" stop-color="#ab9cc7"/>
+      <stop offset="1" stop-color="#7a6eaa"/>
+    </linearGradient>
+    <linearGradient id="gem" x2="0.25" y2="1">
+      <stop stop-color="#fff1bc"/>
+      <stop offset=".46" stop-color="#edc481"/>
+      <stop offset="1" stop-color="#c080c7"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#50597a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M49 147q-14 11-11 23 6 15 26 14l23-18m47-19q24 7 28 22 2 13-18 16l-29-13" fill="#8293b2"/>
+    <path d="M44 113q-18 7-15 21 2 15 25 16m101-32q21 10 20 24-1 17-18 17l-13-11" fill="url(#stone)"/>
+    <path d="M47 94q5-32 33-42 33-14 64 2 22 11 27 47l-8 47q-7 24-41 25l-43-1q-36 1-44-26z" fill="url(#stone)"/>
+    <path d="m72 63-1-22 17-22 15 15 3 29-19 11zm35-7 8-39 21-12 14 28-8 27-19 9z" fill="url(#gem)"/>
+    <path d="m117 31 19-26-7 39 13 16-19 9zm-37 14 8-26 1 28-2 27-15-11z" fill="#fef0cd" stroke="none"/>
+    <path d="M57 104q11-21 36-24 41-4 54 23 5 10 0 26-8 22-39 23-38 2-50-17-6-10-1-31z" fill="#b9c4e1" stroke-width="5"/>
+    <path d="m167 45 9-14 11 8-1 14-13 5zm12 38 11-9 10 9-3 12-13 2zm-151 1 9-10 8 7 1 11-13 5z" fill="url(#gem)" stroke-width="4"/>
+    <path d="M75 103q8-5 17 1m25-1q8-5 17-1M102 128q6 6 12-1" fill="none" stroke="#495b77" stroke-width="3.8"/>
+  </g>
+  <g fill="#3e4865">
+    <ellipse cx="82" cy="114" rx="6.6" ry="7.8"/><ellipse cx="126" cy="113.5" rx="6.6" ry="7.8"/>
+  </g>
+  <g fill="#f0fcff">
+    <circle cx="80" cy="112" r="2.4"/><circle cx="124" cy="111.4" r="2.4"/>
+    <path d="M107 53q-5-3-5-9-1 7-7 9 6 2 6 8 1-7 6-8zM163 78q-2-2-2-7-1 5-6 7 5 1 5 6 1-5 3-6z"/>
+  </g>
+  <g fill="#d7a6cf" opacity=".63">
+    <ellipse cx="72" cy="126" rx="5.5" ry="3.2"/><ellipse cx="136" cy="126" rx="5.5" ry="3.2"/>
+  </g>
+  <path d="M25 48v11m-6-6h12m167 8v11m-5-6h10" stroke="#fff0bb" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+</svg>

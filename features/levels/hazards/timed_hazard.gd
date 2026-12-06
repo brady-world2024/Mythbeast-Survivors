@@ -1,0 +1,54 @@
+extends Node2D
+## The field advances the warning and recovery clock and owns the pulse budget.
+
+signal warning_started
+signal pulsed(hit_player: bool)
+
+enum State { IDLE, WARNING, RECOVERY }
+
+const HazardDefinition = preload("res://data/definitions/hazard_definition.gd")
+const Player = preload("res://features/player/player.gd")
+
+var definition: HazardDefinition
+var state := State.IDLE
+var _remaining := 0.0
+
+
+func configure(config: HazardDefinition, initial_delay: float) -> void:
+	definition = config
+	_remaining = initial_delay
+
+
+func occupies_pulse_slot() -> bool:
+	return state != State.IDLE
+
+
+func phase_progress() -> float:
+	match state:
+		State.WARNING:
+			return 1.0 - _remaining / definition.warning_duration
+		State.RECOVERY:
+			return 1.0 - _remaining / definition.recovery_duration
+	return 0.0
+
+
+func advance(delta: float, allow_warning: bool, player: Player, random: RandomNumberGenerator) -> void:
+	_remaining = maxf(_remaining - delta, 0.0)
+	if _remaining > 0.0:
+		return
+	match state:
+		State.IDLE:
+			if allow_warning:
+				state = State.WARNING
+				_remaining = definition.warning_duration
+				warning_started.emit()
+		State.WARNING:
+			state = State.RECOVERY
+			_remaining = definition.recovery_duration
+			var nearby := global_position.distance_squared_to(player.global_position) <= definition.radius * definition.radius
+			var hit := nearby and player.receive_damage(definition.damage)
+			pulsed.emit(hit)
+		State.RECOVERY:
+			state = State.IDLE
+			var period := random.randf_range(definition.minimum_interval, definition.maximum_interval)
+			_remaining = maxf(0.0, period - definition.warning_duration - definition.recovery_duration)

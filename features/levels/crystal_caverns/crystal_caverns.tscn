@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/levels/whispering_grove/whispering_grove.tscn" id="1_arena"]
+[ext_resource type="Resource" path="res://data/levels/crystal_caverns.tres" id="2_level"]
+
+[node name="CrystalCaverns" instance=ExtResource("1_arena")]
+definition = ExtResource("2_level")

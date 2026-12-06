@@ -1,8 +1,9 @@
 extends Resource
-## Authored tuning for a two-phase grove guardian.
+## Authored tuning for a two-phase guardian.
 
 @export var id: StringName = &"ancient_grove_beast"
 @export var display_name := "Ancient Grove Beast"
+@export var health_bar_tint := Color.TRANSPARENT
 
 @export_group("Movement and Health")
 @export_range(1, 10000) var max_health := 550

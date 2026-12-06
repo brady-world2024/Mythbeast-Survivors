@@ -10,6 +10,7 @@ enum RunState { PLAYING, PAUSED, CHOOSING_UPGRADE, ENDED, CHOOSING_TREASURE }
 const English = preload("res://data/localization/english.gd")
 const EvolutionDefinition = preload("res://data/definitions/evolution_definition.gd")
 const BasicAttack = preload("res://features/combat/basic_attack.gd")
+const BossActor = preload("res://features/bosses/boss_actor.gd")
 const CharacterDefinition = preload("res://data/definitions/character_definition.gd")
 const Player = preload("res://features/player/player.gd")
 const EliteVariantDefinition = preload("res://data/definitions/elite_variant_definition.gd")
@@ -18,6 +19,7 @@ const WaveSpawner = preload("res://features/enemies/wave_spawner.gd")
 const LevelDefinition = preload("res://data/definitions/level_definition.gd")
 const DifficultyDefinition = preload("res://data/definitions/difficulty_definition.gd")
 const RunTimeline = preload("res://features/levels/run_timeline.gd")
+const HazardField = preload("res://features/levels/hazards/hazard_field.gd")
 const Progression = preload("res://features/progression/progression.gd")
 const XpGem = preload("res://features/progression/xp_gem.gd")
 const TreasureChest = preload("res://features/progression/treasure_chest.gd")
@@ -26,7 +28,6 @@ const TreasureRewardRules = preload("res://data/definitions/treasure_reward_rule
 const UpgradePicker = preload("res://ui/screens/upgrade_picker.gd")
 const FloatingStick = preload("res://ui/components/floating_stick.gd")
 const GroveHud = preload("res://ui/hud/grove_hud.gd")
-const GroveMeadow = preload("res://features/levels/whispering_grove/grove_meadow.gd")
 const RunRewards = preload("res://ui/components/run_rewards.gd")
 const CombatFeedback = preload("res://features/presentation/combat_feedback.gd")
 const Feedback = preload("res://features/presentation/feedback.gd")
@@ -68,8 +69,9 @@ var _treasure_offer: Dictionary[StringName, Dictionary] = {}
 var _pending_chests: Array[int] = []
 var _treasure_rewards: TreasureRewards
 var _selection_scheduled := false
-var _boss: CharacterBody2D
-var _meadow: GroveMeadow
+var _boss: BossActor
+var _environment: Node2D
+var _hazards: HazardField
 var _field_bounds := Rect2()
 var _placement_retry := 0.0
 var _clock_second := -1
@@ -99,6 +101,10 @@ func configure_run(setup: Dictionary, settle_run: Callable) -> bool:
 	return true
 
 
+func music_mood() -> StringName:
+	return definition.music_mood
+
+
 func _ready() -> void:
 	_feedback.camera = _camera
 	_treasure_rewards = TreasureRewards.new(treasure_reward_rules, _treasure_essence_capacity)
@@ -107,7 +113,7 @@ func _ready() -> void:
 	if definition.environment_scene != null:
 		var environment := definition.environment_scene.instantiate()
 		%Environment.add_child(environment)
-		_meadow = environment as GroveMeadow
+		_environment = environment as Node2D
 	_sync_field_bounds()
 	_hud.set_level_name(definition.display_name)
 	_spawner.minimum_spawn_distance = definition.minimum_spawn_distance
@@ -124,6 +130,11 @@ func _ready() -> void:
 	_player.health.changed.connect(_hud.set_health)
 	_player.health.damaged.connect(_on_actor_hit.bind(_player, true))
 	_player.health.depleted.connect(_show_game_over)
+	if not definition.hazards.is_empty():
+		_hazards = HazardField.new()
+		_hazards.name = "HazardField"
+		$World.add_child(_hazards)
+		_start_hazards.call_deferred()
 	_hud.set_health(_player.health.current, _player.health.maximum)
 	_progression.changed.connect(_hud.set_progress)
 	_progression.upgrades_pending.connect(_schedule_selection)
@@ -136,16 +147,17 @@ func _ready() -> void:
 		_upgrade_random.seed = upgrade_seed
 	_stick.touch_region = _movement_area
 	_movement_area.resized.connect(_retain_chests)
+	_movement_area.resized.connect(_update_hazard_bounds)
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	%PauseHeading.text = tr(English.PAUSED)
 	_resume.text = tr(English.RESUME)
 	%BackToMenu.text = tr(English.BACK_TO_MENU)
 	%GameOverHeading.text = tr(English.GAME_OVER)
-	%GameOverMessage.text = tr(English.GAME_OVER_MESSAGE)
+	%GameOverMessage.text = "%s\n%s" % [tr(definition.display_name), _result_run_details()]
 	_try_again.text = tr(English.TRY_AGAIN)
 	%MainMenu.text = tr(English.MAIN_MENU)
 	%VictoryHeading.text = tr(English.VICTORY)
-	%VictoryMessage.text = tr(English.CLEARED) % tr(definition.display_name)
+	%VictoryMessage.text = "%s\n%s" % [tr(English.CLEARED) % tr(definition.display_name), _result_run_details()]
 	%PlayAgain.text = tr(English.PLAY_AGAIN)
 	%VictoryMainMenu.text = tr(English.MAIN_MENU)
 	%VictoryStages.text = tr(English.STAGES)
@@ -229,6 +241,10 @@ func _show_game_over() -> void:
 func _finish_run(panel: Control, focus: Button) -> void:
 	_state = RunState.ENDED
 	_player.stop_run()
+	if is_instance_valid(_boss):
+		_boss.stop_combat()
+	if _hazards != null:
+		_hazards.stop()
 	_clear_projectiles()
 	_offered_ids.clear()
 	_treasure_offer.clear()
@@ -273,6 +289,11 @@ func _result_value(label: String, amount: String) -> String:
 	return tr(English.VALUE_FORMAT) % [tr(label), amount]
 
 
+func _result_run_details() -> String:
+	var hero := tr(_player.definition.display_name)
+	return tr(English.RUN_HERO_DIFFICULTY) % [hero, tr(_difficulty.display_name)] if _difficulty != null else hero
+
+
 func _result_time() -> String:
 	return GroveHud.format_time(floori(_timeline.elapsed + RunTimeline.EPSILON))
 
@@ -298,6 +319,8 @@ func _update_clock() -> void:
 func _begin_boss_intro() -> void:
 	_spawner.stop()
 	_spawner.clear_enemies()
+	if _hazards != null:
+		_hazards.stop()
 	_player.abilities.clear_transient_effects()
 	_clear_projectiles()
 
@@ -314,32 +337,37 @@ func _continue_boss_intro(delta: float) -> void:
 		_placement_retry = move_toward(_placement_retry, 0.0, delta)
 		if _placement_retry > 0.0:
 			return
-		var boss := definition.boss_scene.instantiate() as CharacterBody2D
-		var location := _boss_spawn_position(float(boss.get("spawn_radius")))
+		var boss_node := definition.boss_scene.instantiate()
+		var boss := boss_node as BossActor
+		if boss == null:
+			boss_node.free()
+			push_error("The configured boss scene must use BossActor.")
+			_show_game_over()
+			return
+		var location := _boss_spawn_position(boss.spawn_radius)
 		if not location.is_finite():
 			_placement_retry = 0.4
 			boss.free()
 			return
 		var entities: Node2D = %Entities
 		boss.position = entities.to_local(location)
+		boss.configure_arena(_spawn_bounds())
 		if _difficulty != null:
-			boss.call(&"configure_difficulty", _difficulty.boss_hp_multiplier, _difficulty.boss_damage_multiplier)
+			boss.configure_difficulty(_difficulty.boss_hp_multiplier, _difficulty.boss_damage_multiplier)
 		entities.add_child(boss)
 		_boss = boss
-		_hud.show_boss_intro(_boss.get("definition").display_name)
+		_hud.show_boss_intro(_boss.definition.display_name)
 		Feedback.sound(self, &"boss_intro")
 		_timeline.mark_boss_visible()
 	if not _timeline.begin_boss():
 		return
-	var health: Node = _boss.get_node("Health")
-	_hud.show_boss(_boss.get("definition").display_name, health.get("maximum"))
-	health.connect(&"changed", _hud.set_boss_health)
-	health.connect(&"damaged", _on_actor_hit.bind(_boss, false))
-	_boss.connect(&"phase_changed", _hud.set_boss_phase)
-	if _boss.has_signal(&"presentation_cue"):
-		_boss.connect(&"presentation_cue", _on_boss_cue)
-	_boss.connect(&"defeated", _boss_defeated, CONNECT_ONE_SHOT)
-	_boss.call(&"start", _player)
+	_hud.show_boss(_boss.definition.display_name, _boss.health.maximum, _boss.health_bar_tint)
+	_boss.health.changed.connect(_hud.set_boss_health)
+	_boss.health.damaged.connect(_on_actor_hit.bind(_boss, false))
+	_boss.phase_changed.connect(_hud.set_boss_phase)
+	_boss.presentation_cue.connect(_on_boss_cue)
+	_boss.defeated.connect(_boss_defeated, CONNECT_ONE_SHOT)
+	_boss.start(_player)
 
 
 func _boss_spawn_position(radius: float) -> Vector2:
@@ -382,6 +410,7 @@ func _complete_victory() -> void:
 
 
 func _track_enemy_reward(enemy: EnemyActor) -> void:
+	enemy.projectile_parent = %Effects
 	enemy.health.damaged.connect(_on_actor_hit.bind(enemy, false))
 	enemy.health.depleted.connect(_drop_xp.bind(enemy), CONNECT_ONE_SHOT)
 	if enemy.elite != null:
@@ -605,10 +634,29 @@ func _sync_field_bounds() -> void:
 	_walls.get_node("North").position.y = top_left.y
 	_walls.get_node("South").position.y = bottom_right.y
 	_spawner.set_spawn_bounds(bounds)
-	if _meadow != null:
-		_meadow.cover_view(bounds)
+	if is_instance_valid(_boss):
+		_boss.configure_arena(bounds)
+	if _environment != null and _environment.has_method(&"cover_view"):
+		_environment.call(&"cover_view", bounds)
 	if shrank:
 		_retain_field_contents(bounds)
+	_update_hazard_bounds()
+
+
+func _start_hazards() -> void:
+	if _timeline.phase == RunTimeline.Phase.SURVIVAL:
+		_hazards.start(_player, definition.hazards, _hazard_bounds(), upgrade_seed)
+
+
+func _update_hazard_bounds() -> void:
+	if _hazards != null and _timeline.phase == RunTimeline.Phase.SURVIVAL:
+		_hazards.set_safe_bounds(_hazard_bounds())
+
+
+func _hazard_bounds() -> Rect2:
+	var area := _movement_area.get_global_rect()
+	return _field_bounds.intersection(Rect2(_field_bounds.position + area.position / _camera.zoom,
+		area.size / _camera.zoom))
 
 
 func _retain_field_contents(bounds: Rect2) -> void:

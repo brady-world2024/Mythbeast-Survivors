@@ -45,6 +45,10 @@ func _run() -> void:
 	await create_timer(0.5).timeout
 	_check(music.playing and music.stream.resource_path.ends_with("grove_walk.wav"),
 		"Entering the grove replaces the menu music.")
+	feedback.enter_scene(&"caverns")
+	await create_timer(0.5).timeout
+	_check(music.playing and music.stream.resource_path.ends_with("caverns_echo.wav"),
+		"Crystal Caverns selects its own ambient track.")
 	_check(feedback.play_cue(&"boss_intro"), "The boss entrance requests its cue.")
 	_check(music.playing and music.stream.resource_path.ends_with("guardian_glade.wav")
 		and is_equal_approx(music.volume_linear, 1.0),

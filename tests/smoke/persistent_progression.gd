@@ -31,7 +31,7 @@ func _run() -> void:
 	await _press("Play")
 	await _press("Continue")
 	_check(_screen().name == &"StageSelect" and _button("Hard").disabled
-		and _button("CrystalCaverns").disabled, "Stage selection shows Hard and the preview stage unavailable")
+		and _button("CrystalCaverns").disabled, "Stage selection locks Hard and Caverns until the Grove Normal clear")
 	await _capture("stages-locked")
 	_screen().emit_signal(&"start_requested", GROVE, HARD)
 	await _settle()

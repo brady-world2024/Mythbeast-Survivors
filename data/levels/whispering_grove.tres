@@ -84,6 +84,7 @@ speed_multiplier = 1.03
 [resource]
 script = ExtResource("1_level")
 id = &"whispering_grove"
+world_id = &"grove"
 display_name = "Whispering Grove"
 environment_scene = ExtResource("4_meadow")
 survival_duration = 180.0

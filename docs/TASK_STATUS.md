@@ -37,4 +37,10 @@ Aster, Bram, and Lumi use the same Player and offer different starters, stats an
 
 Read the [M10 baseline audit](M10_BASELINE_AUDIT.md), the [character guide](CHARACTER_SYSTEM.md), and the [M10 test report](M10_TEST_REPORT.md) for commands, evidence, and device coverage.
 
+## M11 Crystal Caverns
+
+World 2 has its own environment, three enemy families, two elite encounters, Resonance Crystals, and the two-phase Prismheart Guardian. Stage and Hard unlocks derive from the existing save records. The game keeps the shared hero, combat, reward, and run systems for both worlds.
+
+[Stage details](CRYSTAL_CAVERNS.md) · [M11 tests and native evidence](M11_TEST_REPORT.md) · [M11 performance](M11_PERFORMANCE_REPORT.md) · [World expansion guide](WORLD_EXPANSION_GUIDE.md)
+
 The final Godot run passed 899 complete checks and 577 gate checks. Desktop playthroughs passed 88 checks at each of two portrait window sizes. The local Android candidate ran offline in a disposable Android 16 emulator. Both paid heroes unlocked correctly from a migrated profile, moved by touch at the tested sizes, and returned as the selected hero on cold launch. Physical-device performance and iPhone gameplay remain open.

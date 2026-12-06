@@ -50,7 +50,7 @@ func _build_world(camera_position := Vector2.ZERO) -> void:
 func _check_ranks_and_passives() -> void:
 	var definition := _player.get("definition") as Resource
 	var base_speed := float(definition.get("move_speed"))
-	var original_weapon := definition.get("starting_weapon") as Resource
+	var original_weapon := preload("res://data/weapons/arcane_bolt.tres")
 	var bolt := _abilities.get("bolt") as Resource
 	_check(_rank(&"arcane_bolt") == 1 and int(bolt.get("damage")) == 10, "Arcane Bolt is the only starting weapon")
 	_check(_rank(&"chain_lightning") == 0 and _rank(&"flame_aura") == 0 and _rank(&"frost_touch") == 0

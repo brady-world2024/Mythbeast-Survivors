@@ -32,6 +32,8 @@ func _run() -> void:
 	await process_frame
 	_press(_button(_active_screen(), "Play"))
 	await _settle()
+	_press(_button(_active_screen(), "Continue"))
+	await _settle()
 	_press(_button(_active_screen(), "StartAdventure"))
 	await _settle()
 	_bind_arena()
@@ -360,8 +362,7 @@ func _bolts() -> Array[Node]:
 
 
 func _weapon_definition() -> Resource:
-	var character := _hero.get("definition") as Resource
-	return character.get("starting_weapon") as Resource
+	return preload("res://data/weapons/arcane_bolt.tres")
 
 
 func _wait_for_bolt() -> Node2D:

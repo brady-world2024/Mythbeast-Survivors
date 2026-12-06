@@ -9,10 +9,15 @@ const LAVENDER := Color("cbb1ff")
 const PALE_GOLD := Color("fff1c9")
 
 var _visual_scale := 1.0
+var _echo_visual := false
 
 
 func set_visual_rank(rank: int) -> void:
 	_visual_scale = 1.0 + clampi(rank - 1, 0, 4) * 0.06
+
+
+func set_echo_visual() -> void:
+	_echo_visual = true
 
 
 func _on_impact() -> void:
@@ -33,8 +38,12 @@ func _draw() -> void:
 		draw_line(trail.lerp(VISUAL_HEIGHT, 0.5), VISUAL_HEIGHT, Color(VIOLET, 0.62), 3.0, true)
 		draw_circle(VISUAL_HEIGHT, 15.0 * _visual_scale, Color(LAVENDER, 0.3), true, -1.0, true)
 	draw_circle(VISUAL_HEIGHT, 9.0 * _visual_scale, VIOLET, true, -1.0, true)
-	draw_circle(VISUAL_HEIGHT, 6.0 * _visual_scale, LAVENDER, true, -1.0, true)
+	draw_circle(VISUAL_HEIGHT, 6.0 * _visual_scale, Color("e3edff") if _echo_visual else LAVENDER, true, -1.0, true)
 	draw_circle(VISUAL_HEIGHT + Vector2(-2, -2), 3.0, PALE_GOLD, true, -1.0, true)
+	if _echo_visual and not Comfort.reduced_effects:
+		var star := trail.lerp(VISUAL_HEIGHT, 0.35) + Vector2(0, -5)
+		draw_line(star - Vector2(5, 0), star + Vector2(5, 0), PALE_GOLD, 1.6, true)
+		draw_line(star - Vector2(0, 5), star + Vector2(0, 5), PALE_GOLD, 1.6, true)
 
 
 func _draw_impact() -> void:

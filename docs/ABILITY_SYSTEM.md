@@ -6,19 +6,19 @@
 
 | Asset or object | Responsibility |
 | --- | --- |
-| [`AbilityDefinition`](../data/definitions/ability_definition.gd) | Stable ID, English display metadata, icon, category, availability, default and maximum rank, rank values, fixed limits, and an optional effect script. `value_at()` reads one authored value and `describe_rank()` formats the card detail. |
+| [`AbilityDefinition`](../data/definitions/ability_definition.gd) | Stable ID, English display metadata, icon, category, availability, maximum rank, rank values, offensive starter eligibility, optional ability dependency, fixed limits, and an optional effect script. `value_at()` reads one authored value and `describe_rank()` formats the card detail. |
 | [`EvolutionDefinition`](../data/definitions/evolution_definition.gd) | Shares the card metadata and adds a recipe, an enhanced ability ID, and effect parameters. The resource describes the recipe. `RunAbilities` owns whether the player has acquired it. |
 | [`WeaponDefinition`](../data/definitions/weapon_definition.gd) | Projectile scene, damage, cadence, range, speed, and lifetime. The runtime derives a fresh Arcane Bolt weapon from the authored weapon and effective rank. |
 | [`AbilityEffect`](../features/abilities/ability_effect.gd) | Small Node2D base for per-run effects. Provides rank values, hero health, the magic damage calculation, the stage-owned projectile parent, and a transient cleanup hook. |
 
-Resource paths live under `data/abilities/`, `data/evolutions/`, and `data/weapons/`. The exported `catalog`, `evolution_catalog`, `base_ability_capacity`, and `evolution_capacity` on `RunAbilities` configure the player's options. The two default caps are six base abilities and two evolutions. The effective maximum base rank is the smaller of `max_rank` and the number of authored rank rows.
+Resource paths live under `data/abilities/`, `data/evolutions/`, and `data/weapons/`. The exported `catalog`, `evolution_catalog`, `base_ability_capacity`, and `evolution_capacity` on `RunAbilities` configure the player's options. The two default caps are six base abilities and two evolutions. The effective maximum base rank is the smaller of `max_rank` and the number of authored rank rows. Starter ranks come from the selected CharacterDefinition and count toward the same cap. Arcane Bolt starts on Aster. Once acquired, its Chain Lightning and Frost Touch modifiers become eligible for any hero. [Character System](CHARACTER_SYSTEM.md)
 
 ## Public entry points
 
 | Caller | API and contract |
 | --- | --- |
-| Player setup and movement | `set_base_weapon(weapon, magic_multiplier)` derives the starting attack using the run's permanent magic multiplier. `movement_speed(base_speed)` applies Swift Steps to the supplied speed. `damage_after_guard(incoming)` applies Iron Guard to a hit accepted by the player. |
-| Automatic attack | `bolt` holds the current effective `WeaponDefinition`. Arcane Bolt connects its `enemy_hit` signal to `on_bolt_hit(enemy, origin, bolt_damage)` for the existing Frost Touch and Chain Lightning path. |
+| Player setup and movement | `initialize_loadout(loadout)` initializes authored starter ranks once. `set_magic_multiplier(multiplier)` derives the shared effective weapon after applying permanent magic. `movement_speed(base_speed)` applies Swift Steps to the supplied speed. `damage_after_guard(incoming)` applies Iron Guard and temporary guard sources to a hit accepted by the player. |
+| Automatic attack | `bolt` holds the current effective `WeaponDefinition` after the run learns Arcane Bolt. Arcane Bolt connects its `enemy_hit` signal to `on_bolt_hit(enemy, origin, bolt_damage)` for the existing Frost Touch and Chain Lightning path. |
 | XP level-up | `roll_upgrade_choices(rng, count)` samples eligible base and evolution cards. The arena verifies the offered ID, then calls `apply_evolution(id)` or `apply_upgrade(id)`, both of which recheck eligibility. The arena consumes an XP choice on success. |
 | Ability Boost | `roll_choices(rng, count)` returns eligible base upgrades. `apply_upgrade(id)` performs the same rank and capacity checks as a level-up. |
 | Queries | `definition_for(id)`, `rank_of(id)`, and `can_upgrade(id)` inspect the base build. `can_evolve(id)` checks a recipe and `has_evolution(id)` checks runtime ownership. `is_active()` checks for a living player and a run that has not stopped. The arena can apply authorized selections while the world is paused. |

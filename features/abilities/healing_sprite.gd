@@ -20,6 +20,10 @@ func clear_transient() -> void:
 	queue_redraw()
 
 
+func companion_position() -> Vector2:
+	return _companion_position
+
+
 func _physics_process(delta: float) -> void:
 	if not health.is_alive():
 		return

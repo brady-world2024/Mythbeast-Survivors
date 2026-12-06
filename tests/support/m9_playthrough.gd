@@ -31,6 +31,8 @@ func _run() -> void:
 	await _ticks(4)
 	_press(_app.get("_screen"), "Play")
 	await _ticks(4)
+	_press(_app.get("_screen"), "Continue")
+	await _ticks(4)
 	await _snap("stage-selection")
 	_press(_app.get("_screen"), "StartAdventure")
 	await _ticks(4)

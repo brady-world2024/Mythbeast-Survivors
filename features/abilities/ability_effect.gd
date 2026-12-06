@@ -1,6 +1,8 @@
 extends Node2D
 ## Run-local state for a configured automatic ability.
 
+signal cast
+
 const AbilityDefinition = preload("res://data/definitions/ability_definition.gd")
 const Health = preload("res://features/combat/health.gd")
 

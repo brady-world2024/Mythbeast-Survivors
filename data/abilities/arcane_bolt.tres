@@ -7,11 +7,12 @@
 script = ExtResource("1_definition")
 id = &"arcane_bolt"
 display_name = "Arcane Bolt"
-description = "Make Arcane Bolt hit harder and fire faster."
+description = "Automatically fire bolts of star magic at nearby enemies."
 category = "Automatic"
+offensive = true
 icon = ExtResource("2_icon")
-starting_rank = 1
 max_rank = 5
 rank_values = Array[Dictionary]([{"damage_bonus": 0, "cooldown_percent": 0}, {"damage_bonus": 3, "cooldown_percent": 5}, {"damage_bonus": 6, "cooldown_percent": 10}, {"damage_bonus": 9, "cooldown_percent": 15}, {"damage_bonus": 12, "cooldown_percent": 20}])
 limits = {"minimum_interval": 0.25}
 rank_detail_template = "+{damage_bonus} damage · {cooldown_percent}% shorter cooldown"
+unlock_detail = "10 base damage · fires every 0.75s"

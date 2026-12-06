@@ -70,6 +70,7 @@ func _strike_contacts() -> void:
 			target_health.damage(damage)
 			landed = true
 	if landed:
+		cast.emit()
 		Feedback.sound(self, &"bolt_impact")
 
 

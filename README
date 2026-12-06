@@ -8,7 +8,7 @@ Getting started
 
   Install Godot 4.7.2 Standard.
   In the Godot Project Manager, import project.godot from this directory.
-  Press F5, select Play, and start Whispering Grove on Normal.
+  Press F5, select Play, choose Aster, and start Whispering Grove on Normal.
 
   The main menu opens Permanent Upgrades, Settings, and Credits. Settings
   saves music, sound effects, and Reduced Effects on this device. Move
@@ -18,7 +18,9 @@ Getting started
 Whispering Grove
 
   Survive three escalating waves of Forest Slimes, Swift Fanglings, and Moss
-  Golems. Your hero casts Arcane Bolt automatically. Collect XP crystals to
+  Golems. Aster starts with Arcane Bolt, Bram with Spirit Blades, and Lumi
+  with Thorn Volley and Healing Sprite. Each hero has a unique talent.
+  Collect XP crystals to
   choose from ten base abilities and keep up to six in one run. Eligible
   builds can choose Frozen Storm or Inferno Barrier. Defeat Emerald Slime or
   Royal Fangling and approach the treasure chest for one reward. Pause and
@@ -33,8 +35,9 @@ Whispering Grove
   while keeping attack warnings and ability areas visible.
 
   Victories and qualifying defeats earn Star Essence. Spend it on permanent
-  health, magic damage, or movement upgrades. Clearing Normal unlocks Hard.
-  The local save keeps your progress, records, and settings. Crystal
+  health, magic damage, and movement upgrades, or use it to unlock Bram
+  and Lumi. Clearing Normal unlocks Hard. The local save retains hero
+  unlocks, your selected hero, character records, and settings. Crystal
   Caverns is shown as Coming Soon.
 
 Native test builds
@@ -89,7 +92,8 @@ Development checks
   evolutions, elite schedules, treasure settlement, and guardian matchups. Both isolate test profiles
   from the player's save.
   Add critical regressions to the gate when related behavior changes. See
-  docs/M9_TEST_REPORT.md for rendered gameplay and performance commands.
+  docs/M10_TEST_REPORT.md for rendered gameplay and performance commands,
+  and docs/CHARACTER_SYSTEM.md to extend the roster.
 
 Engine attribution
 

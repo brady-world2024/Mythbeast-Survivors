@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="244" height="300" viewBox="-61 -144 122 150">
+  <defs>
+    <linearGradient id="helmet" x2="30%" y2="100%"><stop stop-color="#a5c785"/><stop offset=".56" stop-color="#79a26e"/><stop offset="1" stop-color="#587b5b"/></linearGradient>
+    <linearGradient id="armor" x2="25%" y2="100%"><stop stop-color="#b5ce88"/><stop offset="1" stop-color="#6e9861"/></linearGradient>
+    <linearGradient id="skin" x2="10%" y2="100%"><stop stop-color="#ffe5bc"/><stop offset="1" stop-color="#e9aa7d"/></linearGradient>
+    <linearGradient id="shield" x2="35%" y2="100%"><stop stop-color="#e0b772"/><stop offset="1" stop-color="#ab744e"/></linearGradient>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-12-25q-8 8-8 15 0 7 10 7h26q6-4 1-9l-10-13Z" fill="#55453f" stroke="#443b38" stroke-width="3"/>
+    <path d="M-13-25q-5 8-4 16 1 8 12 8h24q8 0 6-7-2-7-14-8l-3-10Z" fill="#694e43" stroke="#503d3a" stroke-width="3.5"/>
+    <path d="M-14-9q8 4 22 2" fill="none" stroke="#bd8964" stroke-width="2.4"/>
+    <path d="M-26-53q9-12 23-10 16-2 25 8 6 12 4 28-5 12-23 12-21-1-28-12-4-12-1-26Z" fill="url(#armor)" stroke="#475c47" stroke-width="3.5"/>
+    <path d="M-24-26q15 8 33 5m-32-16q12 3 31 0" fill="none" stroke="#4f7152" stroke-width="2.3"/>
+    <path d="M-26-52q8-10 19-7 10 3 9 16-5 11-13 10-10 0-12-7m26-15q11-8 21 3 4 5 5 11" fill="url(#armor)" stroke="#475c47" stroke-width="2.9"/>
+    <path d="M-20-51q5-6 13-4" fill="none" stroke="#dae4a7" stroke-width="2.5"/>
+    <path d="M-41-105q8-20 29-28 25-9 43 5 17 12 17 32 2 20-12 32-15 14-36 12-28-2-39-20-8-14-2-33Z" fill="url(#helmet)" stroke="#405543" stroke-width="3.7"/>
+    <path d="M-37-108q12-21 34-22t35 10" fill="none" stroke="#d5e3a5" stroke-width="2.8"/>
+    <path d="M3-98q4-16 17-20 19-1 25 19l4 13q0 16-15 22-15 8-26-3-11-11-5-31Z" fill="#725344" stroke="#53634a" stroke-width="2.6"/>
+    <path d="M11-102q6-11 17-10 13 2 16 16l6 10q1 4-4 6-2 11-13 15-14 5-21-5-8-10-5-22Z" fill="url(#skin)" stroke="#8b5d49" stroke-width="2"/>
+    <path d="M12-103q7-11 16-9 12 0 16 13-7 1-11-5-1 5-6 5t-9-5q-1 8-10 12Z" fill="#765141"/>
+    <path d="M20-105q4-3 10-2" fill="none" stroke="#b18160" stroke-width="1.7"/>
+    <path d="M26-93q5-4 10-1" fill="none" stroke="#8b5947" stroke-width="1.8"/>
+    <ellipse cx="31" cy="-84" rx="4.5" ry="6.1" fill="#46383a"/>
+    <circle cx="32.4" cy="-86.1" r="1.5" fill="#fff6d9"/>
+    <ellipse cx="25" cy="-74" rx="5.3" ry="2.7" fill="#dd8e84" opacity=".74"/>
+    <path d="M37-75q4 4 7 0" fill="none" stroke="#93574e" stroke-width="1.8"/>
+    <path d="M-32-89q2-23 20-29l20-4 9 4-14 6q-16 6-21 16l-5 15-8 3Z" fill="#9db47a" stroke="#4e654b" stroke-width="2.5"/>
+    <path d="M-6-118q-11-10-6-21 15-3 23 9-3 11-14 14Z" fill="#d5d58e" stroke="#5c6e53" stroke-width="2.4"/>
+    <path d="M-4-120q-3-8-7-15" fill="none" stroke="#82925f" stroke-width="1.7"/>
+    <path d="M4-41q12-9 27-5 10 4 11 16 1 15-11 23Q16-8 7-18q-9-10-3-23Z" fill="#f0cc85" stroke="#614d40" stroke-width="3.4"/>
+    <path d="M9-39q10-6 21-4 8 4 9 14 0 13-9 19-11-2-19-10-7-8-2-19Z" fill="url(#shield)" stroke="#956746" stroke-width="1.8"/>
+    <path d="M12-33q6-4 15-4m-14 9q7 8 14 9" fill="none" stroke="#f0c587" stroke-width="1.8"/>
+    <path d="M20-25q-4-10 11-14 3 11-5 17-4 2-6-3Z" fill="#859e61" stroke="#557052" stroke-width="1.7"/>
+    <path d="M22-23l7-12" fill="none" stroke="#dae2a3" stroke-width="1.5"/>
+  </g>
+</svg>

@@ -10,6 +10,7 @@ id = &"meteor_bloom"
 display_name = "Meteor Bloom"
 description = "Call down a falling star on the densest nearby cluster."
 category = "Automatic"
+offensive = true
 icon = ExtResource("2_icon")
 effect_script = ExtResource("3_effect")
 max_rank = 5

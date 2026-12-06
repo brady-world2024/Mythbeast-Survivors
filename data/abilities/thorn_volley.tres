@@ -10,6 +10,7 @@ id = &"thorn_volley"
 display_name = "Thorn Volley"
 description = "Fire a fan of sharp thorns toward the nearest enemy."
 category = "Automatic"
+offensive = true
 icon = ExtResource("2_icon")
 effect_script = ExtResource("3_effect")
 max_rank = 5

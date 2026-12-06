@@ -7,6 +7,7 @@ const English = preload("res://data/localization/english.gd")
 const StageCard = preload("res://ui/components/stage_card.tscn")
 
 var service: RefCounted
+var hero_name: String
 var selected_stage_id: StringName
 var selected_difficulty_id: StringName
 
@@ -19,6 +20,8 @@ var _starting := false
 
 func _ready() -> void:
 	%Heading.text = tr(English.CHOOSE_A_STAGE)
+	%CurrentHero.text = tr(English.CURRENT_HERO_FORMAT) % tr(hero_name)
+	%CurrentHero.visible = not hero_name.is_empty()
 	%DifficultyHeading.text = tr(English.DIFFICULTY)
 	%BestRunHeading.text = tr(English.BEST_RUNS)
 	%NoRecord.text = tr(English.NO_RECORD)
@@ -34,9 +37,9 @@ func _ready() -> void:
 	_refresh_selection()
 
 
-func show_start_error() -> void:
+func show_start_error(message: String = English.START_UNAVAILABLE) -> void:
 	_starting = false
-	%StageStatus.text = tr(English.START_UNAVAILABLE)
+	%StageStatus.text = tr(message)
 	%StageStatus.show()
 	%StartAdventure.disabled = not _can_start(selected_stage_id, selected_difficulty_id)
 

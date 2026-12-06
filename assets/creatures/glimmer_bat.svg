@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="80" viewBox="0 0 192 160">
+  <title>Glimmer Bat</title>
+  <defs>
+    <linearGradient id="wing" x2="0.3" y2="1">
+      <stop stop-color="#c9b5f5"/>
+      <stop offset=".55" stop-color="#9c84d1"/>
+      <stop offset="1" stop-color="#736da9"/>
+    </linearGradient>
+    <linearGradient id="fur" x2="0.2" y2="1">
+      <stop stop-color="#c9f7e5"/>
+      <stop offset=".55" stop-color="#94d8d7"/>
+      <stop offset="1" stop-color="#62afba"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#4c4a78" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M72 78Q44 42 13 38q-8 0-6 9 2 11 13 23-9 3-8 12 1 9 10 15 8-13 21 1 10 5 16 23l27-12m35-30q31-41 58-46 8-1 8 8-1 11-12 24 10 0 8 12-3 8-9 13-10-9-21 4-10 6-12 22l-28-11" fill="url(#wing)"/>
+    <path d="M18 48Q44 53 59 79m119-37q-24 10-45 38M24 72q26 5 35 25m111-29q-19 7-30 28" stroke="#daccfa" stroke-width="3" fill="none"/>
+    <path d="M70 76q-15-35-5-50 9-13 24 22l18-2q15-34 27-23 10 9-5 45 17 11 13 34-5 28-34 31l-2 8m-16-8-2 9m0-9q-30 0-40-23-8-21 22-34z" fill="url(#fur)"/>
+    <path d="M73 65q-5-16-3-26 10 5 12 20m33-1q6-17 12-19 4 8-1 21" fill="#e3b7e2" stroke="none"/>
+    <path d="M74 112q14-16 44-5-1 15-24 17-15 1-20-12z" fill="#e0f6da" stroke="none"/>
+    <path d="M92 106q6 7 11-1" stroke="#425f75" fill="none" stroke-width="3.4"/>
+  </g>
+  <g fill="#344b61">
+    <ellipse cx="80" cy="92" rx="7" ry="9.5"/><ellipse cx="113.5" cy="89.5" rx="7" ry="9.5"/>
+  </g>
+  <g fill="#f5ffff">
+    <circle cx="78" cy="89" r="2.8"/><circle cx="111.5" cy="86.5" r="2.8"/>
+    <path d="M96 63l3 5 6 1-5 4 1 6-5-3-5 3 1-6-5-4 6-1z"/>
+  </g>
+  <g fill="#e4a0d1" opacity=".72">
+    <ellipse cx="69" cy="104" rx="5.5" ry="3.2"/><ellipse cx="125" cy="101" rx="5.5" ry="3.2"/>
+  </g>
+</svg>

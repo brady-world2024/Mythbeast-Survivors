@@ -52,6 +52,10 @@ func _impact(enemy: Node2D) -> void:
 	_on_impact()
 	queue_redraw()
 	Feedback.sound(self, &"bolt_impact")
+	_damage_target(enemy)
+
+
+func _damage_target(enemy: Node2D) -> void:
 	if enemy == null or not enemy.is_in_group(&"combat_enemies"):
 		return
 	var health := Targets.living_health(enemy)

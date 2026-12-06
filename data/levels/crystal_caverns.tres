@@ -1,0 +1,106 @@
+[gd_resource type="Resource" format=3]
+[ext_resource type="Script" path="res://data/definitions/level_definition.gd" id="level"]
+[ext_resource type="Script" path="res://data/definitions/wave_definition.gd" id="wave"]
+[ext_resource type="Script" path="res://data/definitions/enemy_spawn_entry.gd" id="entry"]
+[ext_resource type="Script" path="res://data/definitions/elite_encounter_definition.gd" id="encounter"]
+[ext_resource type="Script" path="res://data/definitions/hazard_definition.gd" id="hazard"]
+[ext_resource type="PackedScene" path="res://features/levels/crystal_caverns/cavern_environment.tscn" id="environment"]
+[ext_resource type="PackedScene" path="res://features/enemies/crystal_mite.tscn" id="mite"]
+[ext_resource type="PackedScene" path="res://features/enemies/glimmer_bat.tscn" id="bat"]
+[ext_resource type="PackedScene" path="res://features/enemies/geode_sentinel.tscn" id="sentinel"]
+[ext_resource type="Resource" path="res://data/elites/prismatic_mite.tres" id="elite_mite"]
+[ext_resource type="Resource" path="res://data/elites/prismatic_sentinel.tres" id="elite_sentinel"]
+[ext_resource type="Resource" path="res://data/hazards/resonance_crystals.tres" id="resonance"]
+[ext_resource type="PackedScene" path="res://features/bosses/prismheart_guardian.tscn" id="guardian"]
+
+[sub_resource type="Resource" id="crystal_awakening_mite"]
+script = ExtResource("entry")
+enemy_scene = ExtResource("mite")
+weight = 100
+clearance_radius = 23.0
+
+[sub_resource type="Resource" id="crystal_awakening"]
+script = ExtResource("wave")
+id = &"crystal_awakening"
+display_name = "Crystal Awakening"
+start_time = 0.0
+end_time = 60.0
+spawn_interval = 1.7
+max_active = 14
+entries = Array[ExtResource("entry")]([SubResource("crystal_awakening_mite")])
+
+[sub_resource type="Resource" id="wings_in_the_dark_mite"]
+script = ExtResource("entry")
+enemy_scene = ExtResource("mite")
+weight = 60
+clearance_radius = 23.0
+
+[sub_resource type="Resource" id="wings_in_the_dark_bat"]
+script = ExtResource("entry")
+enemy_scene = ExtResource("bat")
+weight = 40
+clearance_radius = 24.0
+
+[sub_resource type="Resource" id="wings_in_the_dark"]
+script = ExtResource("wave")
+id = &"wings_in_the_dark"
+display_name = "Wings in the Dark"
+start_time = 60.0
+end_time = 120.0
+spawn_interval = 1.35
+max_active = 22
+entries = Array[ExtResource("entry")]([SubResource("wings_in_the_dark_mite"), SubResource("wings_in_the_dark_bat")])
+
+[sub_resource type="Resource" id="crystal_uprising_mite"]
+script = ExtResource("entry")
+enemy_scene = ExtResource("mite")
+weight = 45
+clearance_radius = 23.0
+
+[sub_resource type="Resource" id="crystal_uprising_bat"]
+script = ExtResource("entry")
+enemy_scene = ExtResource("bat")
+weight = 30
+clearance_radius = 24.0
+
+[sub_resource type="Resource" id="crystal_uprising_sentinel"]
+script = ExtResource("entry")
+enemy_scene = ExtResource("sentinel")
+weight = 25
+clearance_radius = 34.0
+
+[sub_resource type="Resource" id="crystal_uprising"]
+script = ExtResource("wave")
+id = &"crystal_uprising"
+display_name = "Crystal Uprising"
+start_time = 120.0
+end_time = 180.0
+spawn_interval = 1.1
+max_active = 28
+entries = Array[ExtResource("entry")]([SubResource("crystal_uprising_mite"), SubResource("crystal_uprising_bat"), SubResource("crystal_uprising_sentinel")])
+
+[sub_resource type="Resource" id="encounter_mite"]
+script = ExtResource("encounter")
+at_seconds = 75.0
+variant = ExtResource("elite_mite")
+
+[sub_resource type="Resource" id="encounter_sentinel"]
+script = ExtResource("encounter")
+at_seconds = 140.0
+variant = ExtResource("elite_sentinel")
+
+[resource]
+script = ExtResource("level")
+id = &"crystal_caverns"
+world_id = &"caverns"
+display_name = "Crystal Caverns"
+music_mood = &"caverns"
+environment_scene = ExtResource("environment")
+survival_duration = 180.0
+waves = Array[ExtResource("wave")]([SubResource("crystal_awakening"), SubResource("wings_in_the_dark"), SubResource("crystal_uprising")])
+elite_encounters = Array[ExtResource("encounter")]([SubResource("encounter_mite"), SubResource("encounter_sentinel")])
+max_active_elites = 1
+hazards = Array[ExtResource("hazard")]([ExtResource("resonance")])
+boss_scene = ExtResource("guardian")
+boss_intro_duration = 2.5
+minimum_spawn_distance = 135.0

@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/levels/hazards/timed_hazard.gd" id="1_hazard"]
+[ext_resource type="Script" path="res://features/levels/hazards/resonance_crystal.gd" id="2_visual"]
+
+[node name="ResonanceCrystal" type="Node2D"]
+script = ExtResource("1_hazard")
+
+[node name="Visual" type="Node2D" parent="."]
+script = ExtResource("2_visual")

@@ -8,6 +8,7 @@ const TRACK_SWITCH_SECONDS := 0.18
 const TRACK_PATHS := {
 	&"menu": "res://assets/audio/grove_theme.wav",
 	&"grove": "res://assets/audio/music/grove_walk.wav",
+	&"caverns": "res://assets/audio/music/caverns_echo.wav",
 	&"boss": "res://assets/audio/music/guardian_glade.wav",
 }
 # Priority and minimum elapsed milliseconds between identical cues.
@@ -30,6 +31,8 @@ const CUE_PROFILES := {
 	&"boss_stomp": Vector2i(3, 175),
 	&"boss_charge": Vector2i(3, 175),
 	&"boss_phase": Vector2i(4, 400),
+	&"crystal_shard": Vector2i(1, 180),
+	&"crystal_pulse": Vector2i(3, 260),
 	&"victory": Vector2i(6, 700),
 	&"game_over": Vector2i(6, 700),
 	&"purchase": Vector2i(3, 240),

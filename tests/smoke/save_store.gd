@@ -34,6 +34,7 @@ func _run() -> void:
 	DirAccess.remove_absolute(marker)
 	DirAccess.make_dir_absolute(_root)
 	_test_round_trip()
+	_test_fractional_timer()
 	_test_m5_profile()
 	_test_optional_and_invalid_fields()
 	_test_corruption_and_recovery()
@@ -71,6 +72,26 @@ func _test_round_trip() -> void:
 	var previous: Dictionary = backup.load_snapshot()
 	_check(backup.load_status == &"loaded" and previous.profile.star_essence == 0,
 		"The previous valid snapshot remains in the backup")
+
+
+func _test_fractional_timer() -> void:
+	var path := _root.path_join("fractional-timer.json")
+	var store := SaveStore.new(path)
+	var snapshot := store.load_snapshot()
+	var survival := 0.0
+	for frame in 62:
+		survival += 1.0 / 60.0
+	snapshot.profile.best_records = {"crystal_caverns": {"normal": {
+		"highest_level": 1, "enemies_defeated": 1, "survival_seconds": survival, "clears": 0,
+	}}}
+	_check(store.save_snapshot(snapshot), "A fractional physics timer can be saved without rounding its record")
+	var record: Dictionary = store.load_snapshot().profile.best_records.get("crystal_caverns", {}).get("normal", {})
+	_check(absf(float(record.get("survival_seconds", 0.0)) - survival) < 1e-12,
+		"Loading retains fractional survival time to JSON floating-point precision")
+	snapshot.profile.star_essence = 3
+	var backup := SaveStore.new(path + ".bak")
+	_check(store.save_snapshot(snapshot) and backup.load_snapshot().profile.best_records.has("crystal_caverns"),
+		"A subsequent commit can preserve a verified backup containing fractional records")
 
 
 func _test_m5_profile() -> void:

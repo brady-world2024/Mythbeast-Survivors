@@ -6,9 +6,6 @@
 script = ExtResource("1")
 id = &"hard"
 display_name = "Hard"
-requires_stage = &"whispering_grove"
-requires_difficulty = &"normal"
-lock_reason = "Clear Whispering Grove on Normal."
 enemy_hp_multiplier = 1.25
 enemy_damage_multiplier = 1.15
 enemy_speed_multiplier = 1.05

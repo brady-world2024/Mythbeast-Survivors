@@ -154,6 +154,32 @@ def finish_loop(samples):
     return samples
 
 
+def caverns_loop():
+    beat = 0.60
+    phrases = [
+        (45, (57, 64, 69), (81, 76, 72)),
+        (43, (55, 62, 69), (79, 74, 71)),
+        (41, (53, 60, 67), (76, 72, 69)),
+        (40, (52, 59, 68), (83, 76, 68)),
+        (45, (57, 64, 72), (84, 81, 76)),
+        (48, (60, 67, 71), (79, 76, 71)),
+        (41, (53, 60, 69), (81, 76, 72)),
+        (40, (52, 59, 68), (76, 71, 68)),
+    ]
+    output = silence(len(phrases) * 5 * beat)
+    for bar, (bass, chord, melody) in enumerate(phrases):
+        offset = bar * 5 * beat
+        mix_note(output, offset, 4.75 * beat, bass, 0.065, "soft")
+        for index, pitch in enumerate(chord):
+            mix_note(output, offset + (0.12 + index * 0.17) * beat, 4.4 * beat, pitch, 0.026, "soft")
+        for pulse, pitch in zip((0.45, 1.75, 3.15), melody):
+            mix_note(output, offset + pulse * beat, 0.88, pitch, 0.042)
+            mix_note(output, offset + (pulse + 0.3) * beat, 0.64, pitch, 0.014)
+        mix_note(output, offset + 2.4 * beat, 0.68, bass + 12, 0.032, "wood")
+        mix_air(output, offset + 0.1, 0.54, 0.024, bar)
+    return finish_loop(output)
+
+
 def cues():
     # Each note is start, duration, pitch, gain, timbre, and optional pitch sweep.
     return {
@@ -177,6 +203,8 @@ def cues():
         "victory": [(0, .58, 62, .12, "soft"), (.066, .36, 74, .14), (.161, .32, 78, .135), (.258, .29, 81, .15), (.39, .44, 86, .16)],
         "game_over": [(0, .29, 74, .086), (.11, .30, 69, .092), (.26, .37, 66, .091), (.32, .38, 62, .074, "soft")],
         "purchase": [(0, .14, 72, .11), (.049, .14, 77, .12), (.09, .19, 84, .14)],
+        "crystal_shard": [(0, .15, 86, .15, "bell", -.24), (.034, .15, 73, .067, "wood")],
+        "crystal_pulse": [(0, .21, 49, .14, "wood", -.2), (.025, .30, 81, .10), (.070, .27, 93, .064)],
     }
 
 
@@ -190,6 +218,7 @@ def main():
     sfx.mkdir(parents=True, exist_ok=True)
     write_wav(music / "grove_walk.wav", grove_loop(), 0.26)
     write_wav(music / "guardian_glade.wav", boss_loop(), 0.26)
+    write_wav(music / "caverns_echo.wav", caverns_loop(), 0.26)
     noise = {"chain": .10, "flame": .15, "boss_charge": .30, "boss_stomp": .24, "bolt_fire": .11}
     for index, (name, notes) in enumerate(cues().items()):
         length = max(note[0] + note[1] for note in notes)

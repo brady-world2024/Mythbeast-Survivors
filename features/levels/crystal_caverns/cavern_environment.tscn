@@ -1,0 +1,42 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/levels/crystal_caverns/cavern_environment.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/environments/crystal_cavern_floor.svg" id="2_floor"]
+[ext_resource type="Texture2D" path="res://assets/environments/crystal_formation.svg" id="3_rock"]
+
+[sub_resource type="CircleShape2D" id="SmallFootprint"]
+radius = 24.0
+
+[sub_resource type="CircleShape2D" id="LargeFootprint"]
+radius = 26.0
+
+[node name="CavernEnvironment" type="Node2D"]
+script = ExtResource("1_script")
+
+[node name="PaintedCavern" type="Sprite2D" parent="."]
+z_index = -2
+texture = ExtResource("2_floor")
+
+[node name="WestFormation" type="StaticBody2D" parent="."]
+position = Vector2(-139, -110)
+collision_mask = 0
+
+[node name="Crystal" type="Sprite2D" parent="WestFormation"]
+texture = ExtResource("3_rock")
+offset = Vector2(0, -22)
+
+[node name="Footprint" type="CollisionShape2D" parent="WestFormation"]
+shape = SubResource("SmallFootprint")
+
+[node name="EastFormation" type="StaticBody2D" parent="."]
+position = Vector2(146, 205)
+collision_mask = 0
+
+[node name="Crystal" type="Sprite2D" parent="EastFormation"]
+texture = ExtResource("3_rock")
+offset = Vector2(0, -22)
+scale = Vector2(1.12, 1.08)
+flip_h = true
+
+[node name="Footprint" type="CollisionShape2D" parent="EastFormation"]
+shape = SubResource("LargeFootprint")

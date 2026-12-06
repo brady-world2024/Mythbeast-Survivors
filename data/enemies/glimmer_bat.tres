@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://data/definitions/enemy_definition.gd" id="1_definition"]
+
+[resource]
+script = ExtResource("1_definition")
+id = &"glimmer_bat"
+display_name = "Glimmer Bat"
+move_speed = 145.0
+max_health = 22
+contact_damage = 7
+contact_interval = 1.15
+contact_range = 38.0
+xp_reward = 7
+attack_windup = 0.62
+attack_recovery = 0.5
+attack_trigger_range = 165.0
+lunge_interval = 4.0
+lunge_speed = 435.0
+lunge_duration = 0.36

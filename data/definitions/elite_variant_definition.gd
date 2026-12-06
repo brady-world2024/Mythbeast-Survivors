@@ -12,5 +12,6 @@ extends Resource
 @export_range(0.01, 10.0) var speed_multiplier := 1.0
 @export_range(0.0, 10.0) var damage_multiplier := 1.0
 @export_range(0.0, 10.0) var xp_multiplier := 1.0
+@export_range(0.1, 10.0) var attack_interval_multiplier := 1.0
 @export_range(0.0, 2.0) var warning_seconds := 0.0
 @export var drops_treasure := true

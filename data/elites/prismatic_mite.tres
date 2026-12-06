@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://data/definitions/elite_variant_definition.gd" id="1_variant"]
+[ext_resource type="PackedScene" path="res://features/enemies/crystal_mite.tscn" id="2_enemy"]
+[ext_resource type="Texture2D" path="res://assets/creatures/prismatic_mite.svg" id="3_body"]
+
+[resource]
+script = ExtResource("1_variant")
+id = &"prismatic_mite"
+display_name = "Prismatic Mite"
+enemy_scene = ExtResource("2_enemy")
+body_texture = ExtResource("3_body")
+marker_color = Color(0.76, 0.95, 0.89, 1)
+visual_scale = 1.36
+clearance_radius = 27.0
+health_multiplier = 3.0
+speed_multiplier = 1.05
+damage_multiplier = 1.25
+xp_multiplier = 3.0
+warning_seconds = 0.48

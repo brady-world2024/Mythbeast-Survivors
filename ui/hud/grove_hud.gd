@@ -36,12 +36,17 @@ func show_boss_intro(display_name: String) -> void:
 	%BossWarning.show()
 
 
-func show_boss(display_name: String, maximum: int) -> void:
+func show_boss(display_name: String, maximum: int, tint: Color = Color.TRANSPARENT) -> void:
 	%BossWarning.hide()
 	%WaveCaption.text = tr(English.BOSS_BATTLE)
 	%BossName.text = tr(display_name)
 	%BossHealth.max_value = maximum
 	%BossHealth.value = maximum
+	if tint.a > 0.0:
+		var fill := %BossHealth.get_theme_stylebox(&"fill").duplicate() as StyleBoxFlat
+		if fill != null:
+			fill.bg_color = tint
+			%BossHealth.add_theme_stylebox_override(&"fill", fill)
 	%BossHealthValue.text = tr(English.HEALTH_FRACTION) % [maximum, maximum]
 	set_boss_phase(1)
 	%BossVitals.show()

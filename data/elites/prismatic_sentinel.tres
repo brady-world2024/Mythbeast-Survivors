@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://data/definitions/elite_variant_definition.gd" id="1_variant"]
+[ext_resource type="PackedScene" path="res://features/enemies/geode_sentinel.tscn" id="2_enemy"]
+[ext_resource type="Texture2D" path="res://assets/creatures/prismatic_sentinel.svg" id="3_body"]
+
+[resource]
+script = ExtResource("1_variant")
+id = &"prismatic_sentinel"
+display_name = "Prismatic Sentinel"
+enemy_scene = ExtResource("2_enemy")
+body_texture = ExtResource("3_body")
+marker_color = Color(1.0, 0.89, 0.66, 1)
+visual_scale = 1.22
+clearance_radius = 34.0
+health_multiplier = 2.5
+damage_multiplier = 1.25
+xp_multiplier = 3.0
+attack_interval_multiplier = 0.9
+warning_seconds = 0.8

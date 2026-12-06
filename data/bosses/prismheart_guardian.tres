@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://data/definitions/prismheart_definition.gd" id="1_prism"]
+[ext_resource type="PackedScene" path="res://features/combat/crystal_shard.tscn" id="2_lance"]
+
+[resource]
+script = ExtResource("1_prism")
+id = &"prismheart_guardian"
+display_name = "Prismheart Guardian"
+health_bar_tint = Color(0.34, 0.81, 0.91, 1)
+max_health = 675
+move_speed = 45.0
+first_attack_delay = 1.2
+attack_cooldown = 1.32
+recovery_duration = 0.55
+phase_threshold = 0.5
+phase_transform_duration = 0.85
+phase_two_speed_multiplier = 1.20
+phase_two_cooldown_multiplier = 0.75
+lance_projectile = ExtResource("2_lance")

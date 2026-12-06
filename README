@@ -1,8 +1,8 @@
 Mythbeast Survivors
 
 An offline, single-player, portrait 2D survivor game built with Godot and
-GDScript. Fight through Whispering Grove, a woodland arena featuring an
-original chibi adventurer, soft forest scenery, and local audio.
+GDScript. Explore Whispering Grove and Crystal Caverns with three original
+chibi heroes, automatic combat, and local progression.
 
 Getting started
 
@@ -36,9 +36,17 @@ Whispering Grove
 
   Victories and qualifying defeats earn Star Essence. Spend it on permanent
   health, magic damage, and movement upgrades, or use it to unlock Bram
-  and Lumi. Clearing Normal unlocks Hard. The local save retains hero
-  unlocks, your selected hero, character records, and settings. Crystal
-  Caverns is shown as Coming Soon.
+  and Lumi. Clearing Normal unlocks Hard for that stage. The local save
+  retains hero unlocks, your selected hero, character records, and settings.
+
+Crystal Caverns
+
+  Clear Whispering Grove Normal to unlock the cavern. Survive three waves
+  of Crystal Mites, Glimmer Bats, and Geode Sentinels. Defeat a prismatic
+  elite to earn a chest. Move outside the Resonance Crystal warning circles
+  before they pulse. At 03:00, dodge the Prismheart Guardian's locked lance,
+  Shardfall circles, and Phase 2 resonance ring. Clearing Caverns Normal
+  unlocks Caverns Hard. See docs/CRYSTAL_CAVERNS.md for the stage details.
 
 Native test builds
 
@@ -92,8 +100,9 @@ Development checks
   evolutions, elite schedules, treasure settlement, and guardian matchups. Both isolate test profiles
   from the player's save.
   Add critical regressions to the gate when related behavior changes. See
-  docs/M10_TEST_REPORT.md for rendered gameplay and performance commands,
-  and docs/CHARACTER_SYSTEM.md to extend the roster.
+  docs/M11_TEST_REPORT.md for current verification and native evidence,
+  docs/WORLD_EXPANSION_GUIDE.md to add a stage, and docs/CHARACTER_SYSTEM.md
+  to extend the roster.
 
 Engine attribution
 

@@ -1,5 +1,18 @@
 extends Button
 
+@onready var _content: MarginContainer = $SafePadding
+
+var _minimum_height: float
+
+
+func _ready() -> void:
+	_minimum_height = custom_minimum_size.y
+	_content.minimum_size_changed.connect(_fit_content)
+
+
+func _fit_content() -> void:
+	custom_minimum_size.y = maxf(_minimum_height, _content.get_combined_minimum_size().y)
+
 
 func configure(title: String, status: String, reason: String, illustration: Texture2D, playable: bool) -> void:
 	%StageTitle.text = title

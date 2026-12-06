@@ -11,6 +11,8 @@ const Comfort = preload("res://features/presentation/comfort.gd")
 const HIT_TINT := Color(1.34, 1.14, 1.19)
 const HIT_FLASH_SECONDS := 0.14
 const DISSOLVE_TINT := Color("#eff2c6")
+const ELITE_CAPTION_CLEARANCE := 14.0
+const ELITE_CAPTION_SIZE := 16
 
 @export var definition: EnemyDefinition
 
@@ -20,6 +22,7 @@ const DISSOLVE_TINT := Color("#eff2c6")
 @onready var _shadow: Sprite2D = $Visual/Shadow
 
 var target: Player
+var projectile_parent: Node2D
 var elite: EliteVariantDefinition
 
 var _health_scale := 1.0
@@ -28,6 +31,8 @@ var _damage_scale := 1.0
 var _hit_flash: Tween
 var _slow := SlowStatus.new()
 var _death_fade := 0.0
+var _elite_caption_y := -92.0
+var _elite_title: Label
 
 
 func configure_spawn(health_multiplier: float, speed_multiplier: float, damage_multiplier: float) -> void:
@@ -47,6 +52,9 @@ func _ready() -> void:
 		_visual.scale *= elite.visual_scale
 		if elite.body_texture != null:
 			_body.texture = elite.body_texture
+		var sprite := _visual.transform * _body.transform * _body.get_rect()
+		_elite_caption_y = minf(_elite_caption_y, sprite.position.y - ELITE_CAPTION_CLEARANCE)
+		_add_elite_title()
 		queue_redraw()
 	health.damaged.connect(_on_damaged)
 	health.depleted.connect(_on_depleted)
@@ -124,15 +132,26 @@ func _update_slow_visual() -> void:
 		queue_redraw()
 
 
+func _add_elite_title() -> void:
+	var font := ThemeDB.fallback_font
+	_elite_title = Label.new()
+	_elite_title.name = "EliteTitle"
+	_elite_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_elite_title.z_index = 2
+	_elite_title.text = tr(elite.display_name)
+	_elite_title.add_theme_font_override(&"font", font)
+	_elite_title.add_theme_font_size_override(&"font_size", ELITE_CAPTION_SIZE)
+	_elite_title.add_theme_color_override(&"font_color", elite.marker_color)
+	_elite_title.add_theme_color_override(&"font_outline_color", Color("#354b45"))
+	_elite_title.add_theme_constant_override(&"outline_size", 4)
+	var width := font.get_string_size(_elite_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, ELITE_CAPTION_SIZE).x
+	_elite_title.position = Vector2(-width * 0.5, _elite_caption_y - font.get_ascent(ELITE_CAPTION_SIZE))
+	add_child(_elite_title)
+
+
 func _draw() -> void:
 	if elite != null and health.is_alive():
 		draw_arc(Vector2.ZERO, 27.0, 0.0, TAU, 28, Color(elite.marker_color, 0.85), 3.0, true)
-		var font := ThemeDB.fallback_font
-		var title := tr(elite.display_name)
-		var center := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x * -0.5
-		var caption := Vector2(center, -92.0)
-		draw_string_outline(font, caption, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color("#354b45"))
-		draw_string(font, caption, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, elite.marker_color)
 	if _death_fade > 0.0:
 		var distance := lerpf(24.0, 10.0, _death_fade)
 		var tint := Color(DISSOLVE_TINT, _death_fade * 0.8)
@@ -182,6 +201,8 @@ func dismiss() -> void:
 func _disable_combat() -> void:
 	_slow.clear()
 	_update_slow_visual()
+	if _elite_title != null:
+		_elite_title.hide()
 	if is_in_group(&"combat_enemies"):
 		remove_from_group(&"combat_enemies")
 	set_physics_process(false)

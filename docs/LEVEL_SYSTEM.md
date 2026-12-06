@@ -1,6 +1,8 @@
 # Level System
 
-[Whispering Grove](../data/levels/whispering_grove.tres) is a three-minute offline survival stage followed by the Ancient Grove Beast. A stage resource points to its scene and level definition. Normal is available initially. A recorded Normal victory unlocks Hard. Crystal Caverns remains visible as Coming Soon.
+[Whispering Grove](../data/levels/whispering_grove.tres) and [Crystal Caverns](../data/levels/crystal_caverns.tres) both run for three minutes before their guardian encounters. A stage resource points to its scene and level definition. Progression starts with Grove Normal and makes the next stage and stage-specific difficulties available from saved clear records. [Caverns waves and progression](CRYSTAL_CAVERNS.md) · [Difficulty system](DIFFICULTY_SYSTEM.md)
+
+## Whispering Grove waves
 
 | Active time | Wave | Enemies | Concurrent cap |
 | --- | --- | --- | --- |
@@ -10,8 +12,8 @@
 
 [RunTimeline](../features/levels/run_timeline.gd) owns active time, survival waves, the Boss introduction, and the terminal outcome. [WaveSpawner](../features/enemies/wave_spawner.gd) handles regular and elite placement. Scheduled elite encounters reserve one live wave slot when eligible. Pause, level-up, evolution, and treasure selection suspend the simulation clock. See [Elite Enemies](M9_ELITE_ENEMIES.md) for placement deferral and difficulty.
 
-At 180 seconds the arena stops spawning and clears remaining enemies, live projectiles, and pending meteor impacts. The existing introduction holds until the guardian has been visible for 2.4 active seconds. The guardian only joins the combat group after it starts. A treasure chest already earned in Survival remains collectable in the Boss fight. See [Treasure Chests](M9_TREASURE_CHESTS.md) for modal priority and settlement.
+At 180 seconds the arena stops spawning and clears remaining enemies, live projectiles, pending meteor impacts, and any environmental hazards. The introduction holds until the guardian has been visible for its authored duration, 2.4 seconds for Grove and 2.5 for Caverns. The guardian joins the combat group when it starts. An earned Survival chest remains collectable in the Boss fight. [Treasure chests and modal priority](M9_TREASURE_CHESTS.md)
 
-The arena uses the centered logical viewport for both meadow coverage and physical walls. It updates the spawner to the same playable bounds after a resize and retains actors, gems, and treasure within their new margins. Closed treasure is placed in the visible band between gameplay HUD panels.
+The arena uses the centered logical viewport for environment coverage and physical walls. It updates the spawner and guardian to the same limits after resizing and retains actors, gems, and treasure within their new margins. Treasure and environmental warnings use the visible band between gameplay HUD panels.
 
-To configure new content, use a [LevelDefinition](../data/definitions/level_definition.gd) for survival duration, waves, elite encounters, Boss scene, and initial settings. Use a [WaveDefinition](../data/definitions/wave_definition.gd) for composition, weighted spawn entries, interval, cap, and stat multipliers. Stage unlocks and permanent rewards are managed by the existing progression service.
+A [LevelDefinition](../data/definitions/level_definition.gd) holds environment, survival duration, wave and elite data, hazards, Boss scene, and music mood. [WaveDefinition](../data/definitions/wave_definition.gd) holds weighted spawn entries, interval, cap, and stat multipliers. [World expansion guide](WORLD_EXPANSION_GUIDE.md)

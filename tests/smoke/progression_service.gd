@@ -34,7 +34,7 @@ func _run() -> void:
 	_check(service.balance() == 0 and service.rank(VITALITY) == 0, "A new profile starts with no currency or upgrades")
 	_check(service.can_start(GROVE, NORMAL) and not service.can_start(GROVE, HARD), "Only Normal is initially available")
 	_check(service.begin_run(CAVERNS, NORMAL).is_empty() and service.begin_run(GROVE, &"unknown").is_empty(),
-		"Coming Soon and unknown difficulties cannot be launched")
+		"Locked stages and unknown difficulties cannot be launched")
 	_check(service.purchase(VITALITY, 1) == &"unaffordable" and service.purchase(&"unknown", 1) == &"invalid",
 		"Purchases validate the balance and catalog")
 	var run: Dictionary = service.begin_run(GROVE, NORMAL)

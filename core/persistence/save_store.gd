@@ -126,23 +126,23 @@ func _archive_damaged(path: String) -> bool:
 
 
 func _write_verified(path: String, normalized: Dictionary) -> bool:
-	var content := JSON.stringify(normalized, "\t", true, true) + "\n"
-	if content.to_utf8_buffer().size() > MAX_FILE_BYTES:
+	var content := (JSON.stringify(normalized, "\t", true, true) + "\n").to_utf8_buffer()
+	if content.size() > MAX_FILE_BYTES:
 		return false
 	var output := FileAccess.open(path, FileAccess.WRITE)
 	if output == null:
 		return false
-	var wrote := output.store_string(content)
+	var wrote := output.store_buffer(content)
 	output.flush()
 	var flushed := output.get_error() == OK
 	output.close()
 	if not wrote or not flushed:
 		return false
-	var checked := _read_candidate(path)
-	return checked.status == &"loaded" and checked.snapshot == normalized
+	# Verify exact written bytes before decoding. JSON parsing can shift a clock float by one ULP.
+	return _read_candidate(path, content).status == &"loaded"
 
 
-func _read_candidate(path: String) -> Dictionary:
+func _read_candidate(path: String, expected_bytes := PackedByteArray()) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {"status": &"unavailable" if DirAccess.dir_exists_absolute(path) else &"missing", "snapshot": {}}
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -156,6 +156,8 @@ func _read_candidate(path: String) -> Dictionary:
 	file.close()
 	if bytes.size() != size:
 		return {"status": &"unavailable", "snapshot": {}}
+	if not expected_bytes.is_empty() and bytes != expected_bytes:
+		return {"status": &"damaged", "snapshot": {}}
 
 	var json := JSON.new()
 	if json.parse(bytes.get_string_from_utf8()) != OK or not (json.data is Dictionary):

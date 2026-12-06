@@ -17,3 +17,5 @@ The presets include the local notices in exported resources. Keep the notice fil
 M9 adds original SVG ability and evolution icons, original elite variants derived from the project creatures, and procedural combat, elite, and treasure effects in GDScript. The release uses the existing synthesized sound library and audio buses for M9 cues.
 
 M10 reuses the original Aster illustration and adds original Bram and Lumi direction and outcome SVGs in `assets/characters/`. The new characters inherit the existing scene animation, shadow and display scale. Their front sprites also provide the two portraits. M10 talent accents are runtime drawings using the existing effect sounds.
+
+M11 adds original cave floor, crystal formation, stage preview, enemy, elite and Prismheart SVGs, plus code-drawn hazard and attack warnings. The 24-second Caverns Echo loop and two crystal cues come from the repository's synthesis script. The assets require no external images, audio samples, or fonts.

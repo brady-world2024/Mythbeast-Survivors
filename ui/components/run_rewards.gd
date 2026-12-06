@@ -24,9 +24,16 @@ func show_receipt(receipt: Dictionary, victory: bool) -> void:
 	_treasure_bonus.visible = saved and treasure > 0
 	_total.visible = saved
 	_retry.visible = not saved
-	_message.visible = not saved or bool(receipt.get("hard_unlocked", false))
-	if _message.visible:
-		_message.text = tr(English.HARD_MODE_UNLOCKED if saved else English.REWARD_SAVE_FAILED)
+	var notices := PackedStringArray()
+	if saved:
+		if bool(receipt.get("hard_unlocked", false)):
+			notices.append(tr(English.HARD_MODE_UNLOCKED))
+		for stage_name: String in receipt.get("unlocked_stage_names", PackedStringArray()):
+			notices.append(tr(English.NEW_STAGE_UNLOCKED) % tr(stage_name))
+	else:
+		notices.append(tr(English.REWARD_SAVE_FAILED))
+	_message.visible = not notices.is_empty()
+	_message.text = "\n".join(notices)
 	if saved:
 		_earned.text = tr(English.VALUE_FORMAT) % [tr(English.STAR_ESSENCE_EARNED), str(receipt.get("earned", 0))]
 		_treasure_bonus.text = tr(English.VALUE_FORMAT) % [tr(English.TREASURE_ESSENCE_EARNED), str(treasure)]

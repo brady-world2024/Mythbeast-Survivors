@@ -263,8 +263,14 @@ func stop() -> void:
 	_evolutions.clear()
 
 
-func movement_speed(base_speed: float) -> float:
-	return base_speed * (1.0 + _value(SWIFT_STEPS, "bonus_percent") * 0.01)
+func movement_speed(base_speed: float, event_bonus: float = 0.0) -> float:
+	return base_speed * (1.0 + _value(SWIFT_STEPS, "bonus_percent") * 0.01 + event_bonus)
+
+
+func play_stat_gain(color: Color) -> void:
+	_show_gain(color)
+	_update_processing()
+	queue_redraw()
 
 
 func set_run_guard_bonus(source: StringName, bonus_percent: float) -> bool:

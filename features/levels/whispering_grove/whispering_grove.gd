@@ -5,7 +5,8 @@ signal restart_requested
 signal stages_requested
 signal elite_defeated(variant: EliteVariantDefinition, world_position: Vector2)
 
-enum RunState { PLAYING, PAUSED, CHOOSING_UPGRADE, ENDED, CHOOSING_TREASURE }
+enum RunState { PLAYING, PAUSED, CHOOSING_UPGRADE, ENDED, CHOOSING_TREASURE, CHOOSING_EVENT }
+enum TreasureSource { CHEST, CACHE, TRIAL }
 
 const English = preload("res://data/localization/english.gd")
 const EvolutionDefinition = preload("res://data/definitions/evolution_definition.gd")
@@ -15,6 +16,9 @@ const CharacterDefinition = preload("res://data/definitions/character_definition
 const Player = preload("res://features/player/player.gd")
 const EliteVariantDefinition = preload("res://data/definitions/elite_variant_definition.gd")
 const EnemyActor = preload("res://features/enemies/enemy_actor.gd")
+const EventDefinition = preload("res://data/definitions/event_definition.gd")
+const EventDirector = preload("res://features/events/event_director.gd")
+const EventPrompt = preload("res://ui/components/event_prompt.gd")
 const WaveSpawner = preload("res://features/enemies/wave_spawner.gd")
 const LevelDefinition = preload("res://data/definitions/level_definition.gd")
 const DifficultyDefinition = preload("res://data/definitions/difficulty_definition.gd")
@@ -33,10 +37,16 @@ const CombatFeedback = preload("res://features/presentation/combat_feedback.gd")
 const Feedback = preload("res://features/presentation/feedback.gd")
 const XP_GEM_SCENE = preload("res://features/progression/xp_gem.tscn")
 const CHEST_SCENE = preload("res://features/progression/treasure_chest.tscn")
+const EVENT_PROMPT = preload("res://ui/components/event_prompt.tscn")
+const TRIAL_ICON = preload("res://assets/abilities/iron_guard.svg")
+const LEAVE_ICON = preload("res://assets/abilities/swift_steps.svg")
 const MAX_ACTIVE_GEMS := 48
+const BOSS_ENTRY_FRACTIONS := [Vector2(0.50, 0.24), Vector2(0.24, 0.28), Vector2(0.76, 0.28),
+	Vector2(0.27, 0.58), Vector2(0.73, 0.58), Vector2(0.50, 0.78)]
 
 @export var definition: LevelDefinition
 @export var upgrade_seed := 0
+@export var event_seed := 0
 @export var treasure_reward_rules: TreasureRewardRules = preload("res://data/progression/treasure_reward_rules.tres")
 
 @onready var _player: Player = %Player
@@ -45,6 +55,7 @@ const MAX_ACTIVE_GEMS := 48
 @onready var _progression: Progression = %Progression
 @onready var _picker: UpgradePicker = %UpgradePicker
 @onready var _treasure_picker: UpgradePicker = %TreasurePicker
+@onready var _event_picker: UpgradePicker = %EventPicker
 @onready var _rewards: Node2D = %Rewards
 @onready var _chests: Node2D = %Chests
 @onready var _hud: GroveHud = %HUD
@@ -64,9 +75,14 @@ const MAX_ACTIVE_GEMS := 48
 var _state := RunState.PLAYING
 var _transition_requested := false
 var _upgrade_random := RandomNumberGenerator.new()
+var _event_reward_random := RandomNumberGenerator.new()
 var _offered_ids: Array[StringName] = []
 var _treasure_offer: Dictionary[StringName, Dictionary] = {}
-var _pending_chests: Array[int] = []
+var _pending_chests: Array[TreasureSource] = []
+var _pending_event := 0
+var _event_action_ticket := 0
+var _events: EventDirector
+var _event_prompt: EventPrompt
 var _treasure_rewards: TreasureRewards
 var _selection_scheduled := false
 var _boss: BossActor
@@ -135,12 +151,15 @@ func _ready() -> void:
 		_hazards.name = "HazardField"
 		$World.add_child(_hazards)
 		_start_hazards.call_deferred()
+	if definition.event_pool != null:
+		_start_events()
 	_hud.set_health(_player.health.current, _player.health.maximum)
 	_progression.changed.connect(_hud.set_progress)
 	_progression.upgrades_pending.connect(_schedule_selection)
 	_hud.set_progress(_progression.current_xp, _progression.required_xp, _progression.level)
 	_picker.selected.connect(_select_upgrade)
 	_treasure_picker.selected.connect(_select_treasure)
+	_event_picker.selected.connect(_select_event)
 	if upgrade_seed == 0:
 		_upgrade_random.randomize()
 	else:
@@ -186,6 +205,8 @@ func _physics_process(delta: float) -> void:
 	_update_clock()
 	if _timeline.phase == RunTimeline.Phase.SURVIVAL:
 		_spawner.advance_elites(_timeline.elapsed)
+		if _events != null:
+			_events.advance(delta, _timeline.elapsed)
 	elif _timeline.phase == RunTimeline.Phase.BOSS_INTRO:
 		_continue_boss_intro(delta)
 
@@ -193,6 +214,8 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause"):
 		_set_paused(not _pause_overlay.visible)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"interact") and _request_event():
 		get_viewport().set_input_as_handled()
 
 
@@ -227,6 +250,8 @@ func _set_world_paused(value: bool, focus_target: Control = null) -> void:
 		_clear_movement()
 		_feedback.clear_shake()
 	_pause_button.disabled = value
+	if _event_prompt != null:
+		_event_prompt.button.disabled = value
 	get_tree().paused = value
 	if focus_target != null and not OS.has_feature("mobile"):
 		focus_target.grab_focus()
@@ -240,6 +265,7 @@ func _show_game_over() -> void:
 
 func _finish_run(panel: Control, focus: Button) -> void:
 	_state = RunState.ENDED
+	_stop_events()
 	_player.stop_run()
 	if is_instance_valid(_boss):
 		_boss.stop_combat()
@@ -317,6 +343,7 @@ func _update_clock() -> void:
 
 
 func _begin_boss_intro() -> void:
+	_stop_events()
 	_spawner.stop()
 	_spawner.clear_enemies()
 	if _hazards != null:
@@ -380,8 +407,7 @@ func _boss_spawn_position(radius: float) -> Vector2:
 	query.collision_mask = 3 # World and player. The ordinary wave has been cleared.
 	var best := Vector2.INF
 	var best_distance := -1.0
-	for fraction: Vector2 in [Vector2(0.50, 0.24), Vector2(0.24, 0.28), Vector2(0.76, 0.28),
-			Vector2(0.27, 0.58), Vector2(0.73, 0.58), Vector2(0.50, 0.78)]:
+	for fraction: Vector2 in BOSS_ENTRY_FRACTIONS:
 		var candidate := bounds.position + bounds.size * fraction
 		query.transform = Transform2D(0.0, candidate)
 		if not space.intersect_shape(query, 1).is_empty():
@@ -433,7 +459,7 @@ func _drop_xp(enemy: EnemyActor) -> void:
 	if _timeline.phase != RunTimeline.Phase.SURVIVAL or _transition_requested or enemy.is_queued_for_deletion():
 		return
 	_timeline.record_enemy_defeat(enemy.elite != null)
-	if enemy.elite != null:
+	if enemy.elite != null and enemy.grants_elite_chest:
 		elite_defeated.emit(enemy.elite, enemy.global_position)
 	_feedback.sparkle(enemy.global_position, true)
 	Feedback.sound(self, &"enemy_death")
@@ -490,7 +516,7 @@ func _collect_treasure(chest: TreasureChest) -> void:
 		return
 	_feedback.sparkle(chest.global_position, true)
 	Feedback.sound(self, &"purchase")
-	_pending_chests.append(chest.get_instance_id())
+	_pending_chests.append(TreasureSource.CHEST)
 	_schedule_selection()
 
 
@@ -506,21 +532,34 @@ func _present_next_selection() -> void:
 	_selection_scheduled = false
 	if _state == RunState.PAUSED or _state == RunState.ENDED or _transition_requested:
 		return
-	if not _offered_ids.is_empty() or not _treasure_offer.is_empty():
+	if not _offered_ids.is_empty() or not _treasure_offer.is_empty() or _event_action_ticket != 0:
 		return
 	if _progression.pending_upgrades > 0 and _offer_next_upgrade():
 		return
+	if _offer_next_treasure() or _offer_event() or _offer_next_treasure():
+		return
+	_state = RunState.PLAYING
+	_set_world_paused(false, _pause_button)
+
+
+func _offer_next_treasure() -> bool:
 	while not _pending_chests.is_empty():
-		var cards := _treasure_rewards.roll(_player, _upgrade_random)
+		var source: TreasureSource = _pending_chests.front()
+		var cards := _treasure_rewards.roll(_player, _upgrade_random if source == TreasureSource.CHEST else _event_reward_random)
 		if cards.is_empty():
 			_pending_chests.pop_front()
 			continue
 		for card in cards:
 			_treasure_offer[card.id] = card
+		var heading := English.TREASURE_HEADING
+		if source == TreasureSource.CACHE:
+			heading = English.CACHE_HEADING
+		elif source == TreasureSource.TRIAL:
+			heading = English.TRIAL_SUCCESS
+		_treasure_picker.set_copy(heading, English.TREASURE_SUBTITLE)
 		_present_picker(_treasure_picker, cards, RunState.CHOOSING_TREASURE)
-		return
-	_state = RunState.PLAYING
-	_set_world_paused(false, _pause_button)
+		return true
+	return false
 
 
 func _offer_next_upgrade() -> bool:
@@ -576,13 +615,125 @@ func _select_treasure(id: StringName) -> void:
 	var card := _treasure_offer[id]
 	_treasure_offer.clear()
 	_treasure_picker.dismiss()
-	var chest_id: int = _pending_chests.pop_front()
+	var source: TreasureSource = _pending_chests.pop_front()
 	if _treasure_rewards.apply(_player, card):
 		Feedback.sound(self, &"upgrade_pick")
 		if id == TreasureRewards.HEALING_DEW or id == TreasureRewards.ARCANE_SURGE:
 			_feedback.sparkle(_player.global_position)
 	elif not _timeline.is_finished():
-		_pending_chests.push_front(chest_id)
+		_pending_chests.push_front(source)
+	_schedule_selection()
+
+
+func _start_events() -> void:
+	if event_seed == 0:
+		var seed_source := RandomNumberGenerator.new()
+		seed_source.randomize()
+		event_seed = seed_source.randi()
+	_event_reward_random.seed = event_seed ^ 0x413cd1a9
+	_event_prompt = EVENT_PROMPT.instantiate() as EventPrompt
+	_movement_area.add_child(_event_prompt)
+	_event_prompt.interaction_requested.connect(_request_event)
+	_stick.excluded_touch_control = _event_prompt.button
+	_events = EventDirector.new()
+	_events.name = "EventDirector"
+	$World.add_child(_events)
+	_events.prompt_changed.connect(_event_prompt.offer)
+	_events.notice.connect(_event_notice)
+	_events.trial_time_changed.connect(_event_prompt.show_trial)
+	_events.reward_earned.connect(_queue_event_reward)
+	_events.start(definition, _player, _spawner, _hazards, _hazard_bounds, _reserved_event_spots, event_seed)
+
+
+func _stop_events() -> void:
+	if _events == null:
+		return
+	_events.stop()
+	_event_prompt.clear()
+	_pending_event = 0
+	_event_action_ticket = 0
+	_event_picker.dismiss()
+
+
+func _reserved_event_spots() -> Array[Vector2]:
+	var spots: Array[Vector2] = []
+	var bounds := _spawn_bounds().grow(-40.0)
+	for fraction: Vector2 in BOSS_ENTRY_FRACTIONS:
+		spots.append(bounds.position + bounds.size * fraction)
+	return spots
+
+
+func _event_notice(message: String) -> void:
+	_event_prompt.announce(message)
+	if message == English.EVENT_DISCOVERY or message == English.TRIAL_SUCCESS:
+		Feedback.sound(self, &"confirm")
+
+
+func _queue_event_reward(kind: StringName) -> void:
+	if _timeline.phase != RunTimeline.Phase.SURVIVAL or _transition_requested or not _player.health.is_alive():
+		return
+	_pending_chests.append(TreasureSource.CACHE if kind == EventDefinition.CACHE else TreasureSource.TRIAL)
+	_schedule_selection()
+
+
+func _request_event() -> bool:
+	if _events == null or _state != RunState.PLAYING or _transition_requested or _timeline.phase != RunTimeline.Phase.SURVIVAL:
+		return false
+	var ticket := _events.reserve_interaction()
+	if ticket == 0:
+		return false
+	_pending_event = ticket
+	_clear_movement()
+	_schedule_selection()
+	return true
+
+
+func _offer_event() -> bool:
+	if _pending_event == 0:
+		return false
+	var ticket := _pending_event
+	_pending_event = 0
+	var kind := _events.kind_for_reservation(ticket)
+	match kind:
+		EventDefinition.SHRINE:
+			var blessings := _player.event_effects.blessing_cards()
+			if not blessings.is_empty():
+				_event_action_ticket = ticket
+				_event_picker.set_copy(English.SHRINE_HEADING, English.SHRINE_SUBTITLE)
+				_present_picker(_event_picker, blessings, RunState.CHOOSING_EVENT)
+				return true
+		EventDefinition.ALTAR:
+			var choices: Array[Dictionary] = [
+				{"id": &"accept_trial", "name": English.TRIAL_ACCEPT, "icon": TRIAL_ICON,
+					"description": English.TRIAL_ACCEPT_DETAIL},
+				{"id": &"leave_trial", "name": English.TRIAL_LEAVE, "icon": LEAVE_ICON,
+					"description": English.TRIAL_LEAVE_DETAIL},
+			]
+			_event_action_ticket = ticket
+			_event_picker.set_copy(English.ALTAR_HEADING, English.ALTAR_SUBTITLE)
+			_present_picker(_event_picker, choices, RunState.CHOOSING_EVENT)
+			return true
+		EventDefinition.CACHE:
+			_events.complete_interaction(ticket)
+		EventDefinition.SPIRIT:
+			if _player.event_effects.grant_spirit() and _events.complete_interaction(ticket):
+				_event_notice(English.SPIRIT_JOIN)
+	_events.release_interaction(ticket)
+	return false
+
+
+func _select_event(id: StringName) -> void:
+	if _state != RunState.CHOOSING_EVENT or _event_action_ticket == 0:
+		return
+	var ticket := _event_action_ticket
+	_event_action_ticket = 0
+	_event_picker.dismiss()
+	var kind := _events.kind_for_reservation(ticket)
+	if (kind == EventDefinition.ALTAR and id == &"accept_trial") \
+		or (kind == EventDefinition.SHRINE and _player.event_effects.apply_blessing(id)):
+		_events.complete_interaction(ticket)
+	else:
+		_events.release_interaction(ticket)
 	_schedule_selection()
 
 
@@ -590,6 +741,7 @@ func _request_menu() -> void:
 	if _transition_requested:
 		return
 	_transition_requested = true
+	_stop_events()
 	back_requested.emit()
 
 

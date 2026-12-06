@@ -13,6 +13,8 @@
 [ext_resource type="Resource" path="res://data/elites/emerald_slime.tres" id="10_emerald"]
 [ext_resource type="Resource" path="res://data/elites/royal_fangling.tres" id="11_royal"]
 
+[ext_resource type="Resource" path="res://data/events/whispering_grove.tres" id="events"]
+
 [sub_resource type="Resource" id="EmeraldEncounter"]
 script = ExtResource("9_encounter")
 at_seconds = 45.0
@@ -94,3 +96,4 @@ max_active_elites = 1
 boss_scene = ExtResource("8_boss")
 boss_intro_duration = 2.4
 minimum_spawn_distance = 135.0
+event_pool = ExtResource("events")

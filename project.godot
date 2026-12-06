@@ -28,6 +28,10 @@ window/handheld/orientation=1
 theme/custom="res://ui/themes/grove_theme.tres"
 
 [input]
+interact={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":69)]
+}
 pause={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":4194305)]

@@ -1,6 +1,8 @@
 extends Node2D
 ## Owns the stage's hazard positions, active clocks, and simultaneous pulse limit.
 
+signal layout_changed
+
 const HazardDefinition = preload("res://data/definitions/hazard_definition.gd")
 const TimedHazard = preload("res://features/levels/hazards/timed_hazard.gd")
 const Player = preload("res://features/player/player.gd")
@@ -106,6 +108,7 @@ func _rebuild_layout() -> void:
 			if _is_safe_position(spot, config.radius):
 				_place_hazard(config, spot)
 	set_physics_process(not _hazards.is_empty())
+	layout_changed.emit()
 
 
 func _is_safe_position(spot: Vector2, radius: float) -> bool:

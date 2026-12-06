@@ -16,6 +16,7 @@ Build a standalone, offline, portrait native Android and iPhone game with Englis
 | M9 | Advanced combat, skill evolutions, elite encounters, treasure and compatibility validation |
 | M10 | Playable roster, unique talents, local character unlocks and records |
 | M11 | Crystal Caverns, three cavern enemies, two elite variants, Resonance Crystals, Prismheart Guardian, and independent stage difficulties |
+| M12 | Optional random discoveries, blessings, Trial of Echoes, shared event treasure, and temporary XP attraction |
 
 M8 is a stabilization milestone. Scope includes verified defects, compatibility, performance, build work, evidence and English documentation. Content expansion, accounts, ads, analytics, and network features are outside M8. Android and iOS are accepted independently against the [M8 release gates](M8_RELEASE_GATES.md). See [task status](TASK_STATUS.md) for evidence and outstanding items.
 
@@ -23,4 +24,6 @@ M9 extends the playable Grove and remains separate from distribution. See [archi
 
 M10 adds a shared character setup for future stages. See [Character System](CHARACTER_SYSTEM.md), [Character Balance](CHARACTER_BALANCE.md), and the [M10 test report](M10_TEST_REPORT.md).
 
-M11 introduces World 2 within the shared offline arena. See [Crystal Caverns](CRYSTAL_CAVERNS.md), the [world expansion guide](WORLD_EXPANSION_GUIDE.md), and the [M11 test report](M11_TEST_REPORT.md). Random events and exploration remain planned for M12.
+M11 introduces World 2 within the shared offline arena. See [Crystal Caverns](CRYSTAL_CAVERNS.md), the [world expansion guide](WORLD_EXPANSION_GUIDE.md), and the [M11 test report](M11_TEST_REPORT.md).
+
+M12 adds run-only exploration with four archetypes and independently configured pools in both stages. Equipment and permanent collection remain planned for M13. [Random event system](RANDOM_EVENT_SYSTEM.md) · [M12 test report](M12_TEST_REPORT.md)

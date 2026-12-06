@@ -43,4 +43,10 @@ World 2 has its own environment, three enemy families, two elite encounters, Res
 
 [Stage details](CRYSTAL_CAVERNS.md) · [M11 tests and native evidence](M11_TEST_REPORT.md) · [M11 performance](M11_PERFORMANCE_REPORT.md) · [World expansion guide](WORLD_EXPANSION_GUIDE.md)
 
-The final Godot run passed 899 complete checks and 577 gate checks. Desktop playthroughs passed 88 checks at each of two portrait window sizes. The local Android candidate ran offline in a disposable Android 16 emulator. Both paid heroes unlocked correctly from a migrated profile, moved by touch at the tested sizes, and returned as the selected hero on cold launch. Physical-device performance and iPhone gameplay remain open.
+M11 passed 1256 complete checks and 930 gate checks. Its Android 16 emulator evidence covers both tested aspect ratios. See the M11 report for physical-device and iOS limits.
+
+## M12 Random Events and Exploration
+
+The two existing stages now offer seeded shrine, altar, cache and spirit discoveries. Event choices reuse the shared picker and reward ledger. The 25-second elite trial shares the regular enemy and elite caps. The player casts, movement, XP and companion paths retain their existing rules with bounded run-only effects.
+
+[Baseline](M12_BASELINE_AUDIT.md) · [Event system](RANDOM_EVENT_SYSTEM.md) · [Interactions](EXPLORATION_INTERACTIONS.md) · [Executed checks](M12_TEST_REPORT.md) · [Performance](M12_PERFORMANCE_REPORT.md)

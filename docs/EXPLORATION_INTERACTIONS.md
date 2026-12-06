@@ -1,0 +1,9 @@
+# Exploration Interactions
+
+A short arrival notice and small glowing objects invite a detour during combat. The discovery cue strengthens when the hero is within 160 logical units. At 60 units, with a clear approach, the HUD offers a contextual Interact button. Tap it or press E on a keyboard. A walk past the object keeps the survival clock running. The interaction target lies inside the safe play area and is excluded from joystick acquisition. Entering a choice cancels any owned drag.
+
+The placement validator checks the visible interior below the HUD, a circle against solid terrain and live enemies, a swept hero-sized approach against world collision, nearby chest positions, reserved Boss approach sites, and environmental warning disks. Narrow or changing layouts use the same limits as the arena. Rebuilding a hazard layout checks unreserved markers against the new damage disks, including markers that stayed on-screen. A marker outside the safe view or too close to a new disk is relocated to a safe point when possible and otherwise expires. Any marker can be ignored.
+
+The arena resolves terminal results first, then mandatory XP choices, then already-earned treasure and optional interactions. Quest-like popups use the same picker as the existing game. A queue ticket is consumed or released once. Cancelled, expired and superseded tickets cannot choose or reward again. A Risk Altar Leave choice preserves its world marker and remaining lifetime. A successful Hidden Cache request queues and opens its treasure in the same arbitration path. The spirit effect can be accepted without a blocking modal.
+
+[Placement](../features/events/event_placement.gd) · [Shared arena](../features/levels/whispering_grove/whispering_grove.gd) · [Mobile HUD prompt](../ui/components/event_prompt.tscn)

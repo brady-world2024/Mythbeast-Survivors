@@ -4,6 +4,7 @@ const CharacterDefinition = preload("res://data/definitions/character_definition
 const CharacterTalent = preload("res://features/player/talents/character_talent.gd")
 const Health = preload("res://features/combat/health.gd")
 const RunAbilities = preload("res://features/abilities/run_abilities.gd")
+const RunEventEffects = preload("res://features/player/run_event_effects.gd")
 
 @export var definition: CharacterDefinition
 
@@ -12,6 +13,7 @@ const RunAbilities = preload("res://features/abilities/run_abilities.gd")
 @onready var abilities: RunAbilities = %Abilities
 
 var move_direction := Vector2.ZERO
+var event_effects: RunEventEffects
 
 var _visual: Node
 var _talent: CharacterTalent
@@ -44,6 +46,8 @@ func _ready() -> void:
 		stop_run()
 		set_physics_process(false)
 		return
+	event_effects = RunEventEffects.new(health, abilities)
+	add_child(event_effects)
 	_visual = definition.visual_scene.instantiate()
 	$VisualAnchor.add_child(_visual)
 	abilities.effect_cast.connect(play_cast)
@@ -58,6 +62,8 @@ func _ready() -> void:
 
 func stop_run() -> void:
 	basic_attack.set_physics_process(false)
+	if event_effects != null:
+		event_effects.stop()
 	if is_instance_valid(_talent):
 		_talent.stop()
 		_talent.queue_free()
@@ -77,7 +83,8 @@ func receive_damage(amount: int) -> bool:
 
 
 func effective_move_speed() -> float:
-	return abilities.movement_speed(definition.move_speed * _permanent_speed_multiplier)
+	var event_bonus := event_effects.movement_bonus if event_effects != null else 0.0
+	return abilities.movement_speed(definition.move_speed * _permanent_speed_multiplier, event_bonus)
 
 
 func initialize_run_bonuses(bonus_hp: int, magic_multiplier: float, speed_multiplier: float) -> void:

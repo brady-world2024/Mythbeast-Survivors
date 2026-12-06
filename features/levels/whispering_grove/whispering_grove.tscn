@@ -311,3 +311,7 @@ unique_name_in_owner = true
 [node name="TreasurePicker" parent="Interface" instance=ExtResource("9_upgrades")]
 unique_name_in_owner = true
 treasure_mode = true
+
+[node name="EventPicker" parent="Interface" instance=ExtResource("9_upgrades")]
+unique_name_in_owner = true
+event_mode = true

@@ -24,6 +24,7 @@ const ELITE_CAPTION_SIZE := 16
 var target: Player
 var projectile_parent: Node2D
 var elite: EliteVariantDefinition
+var grants_elite_chest := true
 
 var _health_scale := 1.0
 var _speed_scale := 1.0

@@ -8,6 +8,7 @@ const UpgradeCard = preload("res://ui/components/upgrade_card.gd")
 const PANEL_WIDTH := 476.0
 
 @export var treasure_mode := false
+@export var event_mode := false
 
 @onready var _center: CenterContainer = %UpgradeCenter
 @onready var _panel: PanelContainer = %UpgradePanel
@@ -20,8 +21,8 @@ var _entrance: Tween
 
 
 func _ready() -> void:
-	%UpgradeHeading.text = tr(English.TREASURE_HEADING if treasure_mode else English.UPGRADE_HEADING)
-	%UpgradeSubtitle.text = tr(English.TREASURE_SUBTITLE if treasure_mode else English.UPGRADE_SUBTITLE)
+	set_copy(English.TREASURE_HEADING if treasure_mode else English.UPGRADE_HEADING,
+		English.TREASURE_SUBTITLE if treasure_mode else English.UPGRADE_SUBTITLE)
 	if treasure_mode:
 		var panel_style := _panel.get_theme_stylebox(&"panel").duplicate() as StyleBoxFlat
 		panel_style.bg_color = Color("#fff1cf")
@@ -34,6 +35,11 @@ func _ready() -> void:
 	_resize_panel()
 
 
+func set_copy(heading: String, subtitle: String) -> void:
+	%UpgradeHeading.text = tr(heading)
+	%UpgradeSubtitle.text = tr(subtitle)
+
+
 func present(cards: Array[Dictionary]) -> void:
 	_offered_ids.clear()
 	for card in cards:
@@ -42,7 +48,7 @@ func present(cards: Array[Dictionary]) -> void:
 			continue
 		var button := _buttons[_offered_ids.size()]
 		_offered_ids.append(id)
-		button.configure(card, treasure_mode)
+		button.configure(card, treasure_mode or event_mode)
 		if _offered_ids.size() == _buttons.size():
 			break
 

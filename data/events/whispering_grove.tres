@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://data/definitions/event_pool.gd" id="pool"]
+[ext_resource type="Script" path="res://data/definitions/event_definition.gd" id="entry"]
+[ext_resource type="Resource" path="res://data/events/mystic_shrine.tres" id="mystic_shrine"]
+[ext_resource type="Resource" path="res://data/events/risk_altar.tres" id="risk_altar"]
+[ext_resource type="Resource" path="res://data/events/hidden_cache.tres" id="hidden_cache"]
+[ext_resource type="Resource" path="res://data/events/wandering_spirit.tres" id="wandering_spirit"]
+[ext_resource type="Resource" path="res://data/elites/emerald_slime.tres" id="elite"]
+
+[resource]
+script = ExtResource("pool")
+entries = Array[ExtResource("entry")]([ExtResource("mystic_shrine"), ExtResource("risk_altar"), ExtResource("hidden_cache"), ExtResource("wandering_spirit")])
+weights = Dictionary[StringName, int]({&"mystic_shrine": 35, &"risk_altar": 20, &"hidden_cache": 20, &"wandering_spirit": 25})
+trial_elite = ExtResource("elite")

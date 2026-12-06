@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://data/definitions/event_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://features/events/event_marker.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"mystic_shrine"
+kind = &"mystic_shrine"
+display_name = "Mystic Shrine"
+world_scene = ExtResource("2")

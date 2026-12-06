@@ -7,6 +7,7 @@ const THUMB_RADIUS := 18.0
 const THUMB_TRAVEL := 42.0
 
 @export var touch_region: Control
+@export var excluded_touch_control: Control
 
 var direction := Vector2.ZERO
 
@@ -28,6 +29,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not event.pressed or event.canceled:
 		return
+	if is_instance_valid(excluded_touch_control) and excluded_touch_control.is_visible_in_tree():
+		var local_point: Vector2 = excluded_touch_control.get_global_transform_with_canvas().affine_inverse() * event.position
+		if Rect2(Vector2.ZERO, excluded_touch_control.size).has_point(local_point):
+			return
 	var region := touch_region if is_instance_valid(touch_region) else self
 	var region_transform := region.get_global_transform_with_canvas()
 	var region_bounds := Rect2(Vector2.ZERO, region.size)

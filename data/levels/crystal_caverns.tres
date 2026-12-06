@@ -13,6 +13,8 @@
 [ext_resource type="Resource" path="res://data/hazards/resonance_crystals.tres" id="resonance"]
 [ext_resource type="PackedScene" path="res://features/bosses/prismheart_guardian.tscn" id="guardian"]
 
+[ext_resource type="Resource" path="res://data/events/crystal_caverns.tres" id="events"]
+
 [sub_resource type="Resource" id="crystal_awakening_mite"]
 script = ExtResource("entry")
 enemy_scene = ExtResource("mite")
@@ -104,3 +106,4 @@ hazards = Array[ExtResource("hazard")]([ExtResource("resonance")])
 boss_scene = ExtResource("guardian")
 boss_intro_duration = 2.5
 minimum_spawn_distance = 135.0
+event_pool = ExtResource("events")

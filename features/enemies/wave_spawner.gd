@@ -15,6 +15,8 @@ const LOCAL_ATTEMPTS := 12
 const VIEW_SPAWN_MARGIN := 96.0
 const ELITE_RETRY_INTERVAL := 0.25
 const SPAWN_COLLISION_MASK := 1 | 2 | 4 # World, Player, and Enemy.
+const TRIAL_SPAWN_DISTANCE := 300.0
+const TRIAL_EDGE_PADDING := 8.0
 
 var spawn_interval: float = 1.8
 var max_active: int = 12
@@ -31,16 +33,22 @@ var _random := RandomNumberGenerator.new()
 var _active: Array[EnemyActor] = []
 var _clearance := CircleShape2D.new()
 var _query := PhysicsShapeQueryParameters2D.new()
+var _trial_path := PhysicsShapeQueryParameters2D.new()
 var _elite_schedule: Array[EliteEncounterDefinition] = []
 var _elite_limit := 0
 var _elite_index := 0
 var _elite_retry_at := 0.0
 var _reserve_elite_slot := false
+var _reserve_trial_slot := false
 
 
 func _ready() -> void:
 	_query.shape = _clearance
 	_query.collision_mask = SPAWN_COLLISION_MASK
+	var walking_footprint := CircleShape2D.new()
+	walking_footprint.radius = 16.0
+	_trial_path.shape = walking_footprint
+	_trial_path.collision_mask = 1 # World solids only.
 	set_physics_process(false)
 
 
@@ -83,7 +91,8 @@ func advance_elites(elapsed: float) -> void:
 		if active >= max_active or elapsed < _elite_retry_at:
 			return
 		_elite_retry_at = elapsed + ELITE_RETRY_INTERVAL
-		if _spawn(encounter.variant.enemy_scene, encounter.variant.clearance_radius, encounter.variant):
+		var position_in_world := _find_spawn_position(encounter.variant.clearance_radius)
+		if _spawn(encounter.variant.enemy_scene, position_in_world, encounter.variant) != null:
 			_elite_index += 1
 			_reserve_elite_slot = false
 		return
@@ -122,11 +131,31 @@ func set_spawn_bounds(bounds: Rect2) -> void:
 
 
 func stop() -> void:
+	_reserve_trial_slot = false
 	set_physics_process(false)
 
 
 func is_spawning() -> bool:
 	return is_physics_processing()
+
+
+func encounter_is_live() -> bool:
+	return is_spawning() and is_instance_valid(_entities) and is_instance_valid(_player) \
+		and is_instance_valid(_player.health) and _player.health.is_alive()
+
+
+func reserve_trial_slot(reserved: bool) -> void:
+	_reserve_trial_slot = reserved
+
+
+func spawn_trial_elite(variant: EliteVariantDefinition, random: RandomNumberGenerator,
+		safe_bounds := Rect2()) -> EnemyActor:
+	if variant == null or variant.enemy_scene == null or not encounter_is_live() \
+		or not can_process() or active_count() >= max_active \
+		or _count_elites() >= _elite_limit:
+		return null
+	var position_in_world := _find_trial_position(variant.clearance_radius, random, safe_bounds)
+	return _spawn(variant.enemy_scene, position_in_world, variant, false)
 
 
 func active_count() -> int:
@@ -153,25 +182,25 @@ func _physics_process(delta: float) -> void:
 	if _time_until_spawn > 0.0:
 		return
 	_time_until_spawn = maxf(0.05, spawn_interval)
-	if active_count() >= max_active - int(_reserve_elite_slot):
+	if active_count() >= max_active - int(_reserve_elite_slot or _reserve_trial_slot):
 		return
 
 	var entry := _wave.pick_entry(_random)
 	if entry == null:
 		return
-	_spawn(entry.enemy_scene, entry.clearance_radius)
+	_spawn(entry.enemy_scene, _find_spawn_position(entry.clearance_radius))
 
 
-func _spawn(scene: PackedScene, clearance: float, elite: EliteVariantDefinition = null) -> bool:
-	var position_in_world := _find_spawn_position(clearance)
+func _spawn(scene: PackedScene, position_in_world: Vector2, elite: EliteVariantDefinition = null,
+		grants_elite_chest: bool = true) -> EnemyActor:
 	if not position_in_world.is_finite():
-		return false
+		return null
 	var instance := scene.instantiate()
 	var enemy := instance as EnemyActor
 	if enemy == null:
 		instance.free()
 		push_error("Enemy scenes must use EnemyActor.")
-		return false
+		return null
 	enemy.position = _entities.to_local(position_in_world)
 	enemy.target = _player
 	var hp_scale := difficulty.enemy_hp_multiplier if difficulty != null else 1.0
@@ -183,11 +212,46 @@ func _spawn(scene: PackedScene, clearance: float, elite: EliteVariantDefinition 
 		damage_scale *= _wave.damage_multiplier
 	else:
 		enemy.configure_elite(elite)
+		enemy.grants_elite_chest = grants_elite_chest
 	enemy.configure_spawn(hp_scale, speed_scale, damage_scale)
 	_entities.add_child(enemy)
 	_active.append(enemy)
 	spawned.emit(enemy)
-	return true
+	return enemy
+
+
+func _find_trial_position(clearance_radius: float, random: RandomNumberGenerator, safe_bounds: Rect2) -> Vector2:
+	var radius := maxf(1.0, clearance_radius)
+	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
+	var bounds := _spawn_bounds.intersection(view)
+	if safe_bounds.has_area():
+		bounds = bounds.intersection(safe_bounds)
+	bounds = bounds.grow(-radius - TRIAL_EDGE_PADDING)
+	if not bounds.has_area():
+		return Vector2.INF
+	var origin := _player.global_position
+	var search := bounds.intersection(Rect2(origin - Vector2.ONE * TRIAL_SPAWN_DISTANCE,
+		Vector2.ONE * TRIAL_SPAWN_DISTANCE * 2.0))
+	if not search.has_area():
+		return Vector2.INF
+	var space := get_world_2d().direct_space_state
+	_clearance.radius = radius
+	_trial_path.transform = Transform2D(0.0, origin)
+	var min_distance_squared := minimum_spawn_distance * minimum_spawn_distance
+	var max_distance_squared := TRIAL_SPAWN_DISTANCE * TRIAL_SPAWN_DISTANCE
+	for attempt in PLACEMENT_ATTEMPTS:
+		var candidate := Vector2(random.randf_range(search.position.x, search.end.x),
+			random.randf_range(search.position.y, search.end.y))
+		var distance := origin.distance_squared_to(candidate)
+		if distance < min_distance_squared or distance > max_distance_squared:
+			continue
+		_query.transform = Transform2D(0.0, candidate)
+		if not space.intersect_shape(_query, 1).is_empty():
+			continue
+		_trial_path.motion = candidate - origin
+		if space.cast_motion(_trial_path)[0] >= 0.999:
+			return candidate
+	return Vector2.INF
 
 
 func _find_spawn_position(clearance_radius: float) -> Vector2:

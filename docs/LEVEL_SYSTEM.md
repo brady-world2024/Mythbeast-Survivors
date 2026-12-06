@@ -17,3 +17,5 @@ At 180 seconds the arena stops spawning and clears remaining enemies, live proje
 The arena uses the centered logical viewport for environment coverage and physical walls. It updates the spawner and guardian to the same limits after resizing and retains actors, gems, and treasure within their new margins. Treasure and environmental warnings use the visible band between gameplay HUD panels.
 
 A [LevelDefinition](../data/definitions/level_definition.gd) holds environment, survival duration, wave and elite data, hazards, Boss scene, and music mood. [WaveDefinition](../data/definitions/wave_definition.gd) holds weighted spawn entries, interval, cap, and stat multipliers. [World expansion guide](WORLD_EXPANSION_GUIDE.md)
+
+An optional `event_pool` adds discoveries to a level. Its windows use active time, and Boss introduction stops future events and dismisses the active trial. The same playfield geometry serves both worlds. [Event definitions](EVENT_DEFINITIONS.md)

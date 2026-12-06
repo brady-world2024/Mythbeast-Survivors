@@ -2,6 +2,7 @@ extends Area2D
 ## Waits for the pickup body to enter range before using physics ticks.
 
 const Health = preload("res://features/combat/health.gd")
+const Player = preload("res://features/player/player.gd")
 const GLOW_COLOR := Color("#aefff2")
 const SPARKLE_DURATION := 0.16
 
@@ -14,11 +15,13 @@ signal collected(amount: int)
 var xp_value := 0
 
 @onready var _visual: Sprite2D = $Crystal
+@onready var _zone: CircleShape2D = $AttractionZone.shape
 
 var _player: CharacterBody2D
 var _health: Health
 var _picked_up := false
 var _hover: Tween
+var _effective_attraction_radius := 0.0
 
 
 func setup(player: CharacterBody2D, amount: int) -> void:
@@ -31,8 +34,12 @@ func _ready() -> void:
 	if xp_value == 0:
 		queue_free()
 		return
-	var zone := $AttractionZone.shape as CircleShape2D
-	zone.radius = maxf(attraction_radius, pickup_radius)
+	var hero := _player as Player
+	if is_instance_valid(hero) and is_instance_valid(hero.event_effects):
+		hero.event_effects.attraction_changed.connect(_set_attraction_multiplier)
+		_set_attraction_multiplier(hero.event_effects.attraction_multiplier)
+	else:
+		_set_attraction_multiplier(1.0)
 	set_physics_process(false)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
@@ -49,11 +56,16 @@ func _physics_process(delta: float) -> void:
 	var destination := _player.global_position
 	var distance_squared := global_position.distance_squared_to(destination)
 	if distance_squared > pickup_radius * pickup_radius:
-		if distance_squared > attraction_radius * attraction_radius:
+		if distance_squared > _effective_attraction_radius * _effective_attraction_radius:
 			return
 		global_position = global_position.move_toward(destination, attraction_speed * delta)
 	if global_position.distance_squared_to(destination) <= pickup_radius * pickup_radius:
 		_collect()
+
+
+func _set_attraction_multiplier(multiplier: float) -> void:
+	_effective_attraction_radius = attraction_radius * multiplier
+	_zone.set_deferred(&"radius", maxf(_effective_attraction_radius, pickup_radius))
 
 
 func _on_body_entered(body: Node2D) -> void:

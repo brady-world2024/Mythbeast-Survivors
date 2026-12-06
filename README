@@ -48,6 +48,15 @@ Crystal Caverns
   Shardfall circles, and Phase 2 resonance ring. Clearing Caverns Normal
   unlocks Caverns Hard. See docs/CRYSTAL_CAVERNS.md for the stage details.
 
+Exploration events
+
+  Each stage can offer two discoveries while its survival clock runs.
+  Walk toward a marker and tap Interact, or press E on a keyboard.
+  A Mystic Shrine offers a blessing. A Risk Altar challenges you to defeat
+  an elite for treasure. A Hidden Cache offers a reward choice and a
+  Wandering Spirit helps draw in XP gems. Pausing and choosing a reward
+  freeze active event timers. See docs/RANDOM_EVENT_SYSTEM.md.
+
 Native test builds
 
   The Android Debug preset builds an ARM64 APK for Android 7.0 (API 24)
@@ -100,7 +109,7 @@ Development checks
   evolutions, elite schedules, treasure settlement, and guardian matchups. Both isolate test profiles
   from the player's save.
   Add critical regressions to the gate when related behavior changes. See
-  docs/M11_TEST_REPORT.md for current verification and native evidence,
+  docs/M12_TEST_REPORT.md for current verification and native evidence,
   docs/WORLD_EXPANSION_GUIDE.md to add a stage, and docs/CHARACTER_SYSTEM.md
   to extend the roster.
 

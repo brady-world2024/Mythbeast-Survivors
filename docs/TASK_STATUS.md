@@ -30,3 +30,11 @@ Whispering Grove drew the meadow beyond four fixed collision walls. The viewport
 The Grove now has ten base abilities with six equip slots, two separately chosen evolutions, two scheduled elites, and treasure rewards. The M5 save format remains version 1. The [M9 test report](M9_TEST_REPORT.md) records run commands, rendered evidence, and outstanding device checks. The [project architecture](ARCHITECTURE.md) links the system guides.
 
 The full Godot suite passed 621 checks and the gate passed 300. Two rendered portrait playthroughs passed 113 each. The final local debug APK ran offline on Android 16, with touch movement observed at both tested aspect ratios and Emerald Slime reached during a natural run. Native chest, second elite, and Boss coverage, physical Android and iPhone validation, and mobile frame timing remain open. No release artifact was distributed.
+
+## M10 Playable Characters
+
+Aster, Bram, and Lumi use the same Player and offer different starters, stats and focused talents. Character Selection sits between Play and the existing stage and difficulty selection. Unlocks, last selection and per-character records are local schema 2 data. Existing v1 progression is retained.
+
+Read the [M10 baseline audit](M10_BASELINE_AUDIT.md), the [character guide](CHARACTER_SYSTEM.md), and the [M10 test report](M10_TEST_REPORT.md) for commands, evidence, and device coverage.
+
+The final Godot run passed 899 complete checks and 577 gate checks. Desktop playthroughs passed 88 checks at each of two portrait window sizes. The local Android candidate ran offline in a disposable Android 16 emulator. Both paid heroes unlocked correctly from a migrated profile, moved by touch at the tested sizes, and returned as the selected hero on cold launch. Physical-device performance and iPhone gameplay remain open.

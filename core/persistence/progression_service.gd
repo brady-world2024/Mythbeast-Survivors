@@ -2,6 +2,8 @@ extends RefCounted
 ## Owns the validated profile and publishes changes only after a successful save.
 
 const SaveStore = preload("res://core/persistence/save_store.gd")
+const CharacterRoster = preload("res://data/character_roster.gd")
+const CharacterDefinition = preload("res://data/definitions/character_definition.gd")
 const StageDefinition = preload("res://data/definitions/stage_definition.gd")
 const DifficultyDefinition = preload("res://data/definitions/difficulty_definition.gd")
 const UpgradeDefinition = preload("res://data/definitions/permanent_upgrade_definition.gd")
@@ -20,9 +22,11 @@ const MAX_LEVEL := 100
 const MAX_ACTIVE_SECONDS := 86_400.0
 
 var _store: SaveStore
+var _character_roster := CharacterRoster.new()
 var _snapshot: Dictionary
 var _last_issued_run := 0
 var _active_run_id := 0
+var _active_character_id: StringName
 var _active_stage: StageDefinition
 var _active_difficulty: DifficultyDefinition
 var _pending_outcome: Dictionary = {}
@@ -53,6 +57,65 @@ func balance() -> int:
 
 func rank(id: StringName) -> int:
 	return int(_snapshot.profile.permanent_upgrades.get(String(id), 0))
+
+
+func characters() -> Array[CharacterDefinition]:
+	return _character_roster.characters()
+
+
+func character_definition(id: StringName) -> CharacterDefinition:
+	return _character_roster.find(id)
+
+
+func unlocked_character_ids() -> Array[StringName]:
+	var result: Array[StringName] = []
+	var progress: Dictionary = _snapshot.get("character_progress", {})
+	for id: String in progress.get("unlocked_characters", [String(CharacterRoster.DEFAULT_ID)]):
+		result.append(StringName(id))
+	return result
+
+
+func character_unlocked(id: StringName) -> bool:
+	return character_definition(id) != null and unlocked_character_ids().has(id)
+
+
+func selected_character_id() -> StringName:
+	var progress: Dictionary = _snapshot.get("character_progress", {})
+	return StringName(progress.get("last_selected_character", CharacterRoster.DEFAULT_ID))
+
+
+func purchase_character(id: StringName, quoted_cost: int) -> StringName:
+	var character := character_definition(id)
+	if character == null or quoted_cost < 0:
+		return &"invalid"
+	if character_unlocked(id):
+		return &"already_unlocked"
+	if quoted_cost != character.unlock_cost:
+		return &"stale"
+	if quoted_cost > balance():
+		return &"unaffordable"
+	if not _snapshot.has("character_progress"):
+		return &"save_failed"
+
+	var next := _snapshot.duplicate(true)
+	next.profile.star_essence = balance() - quoted_cost
+	next.character_progress.unlocked_characters.append(String(id))
+	return &"ok" if _save(next) else &"save_failed"
+
+
+func select_character(id: StringName) -> StringName:
+	if character_definition(id) == null:
+		return &"invalid"
+	if not character_unlocked(id):
+		return &"locked"
+	if id == selected_character_id():
+		return &"ok"
+	if not _snapshot.has("character_progress"):
+		return &"save_failed"
+
+	var next := _snapshot.duplicate(true)
+	next.character_progress.last_selected_character = String(id)
+	return &"ok" if _save(next) else &"save_failed"
 
 
 func upgrades() -> Array[UpgradeDefinition]:
@@ -89,7 +152,16 @@ func upgrade_definition(id: StringName) -> UpgradeDefinition:
 
 
 func record(stage_id: StringName, difficulty_id: StringName) -> Dictionary:
-	var stage_records: Dictionary = _snapshot.profile.best_records.get(String(stage_id), {})
+	return _record_for(_snapshot.profile.best_records, stage_id, difficulty_id)
+
+
+func character_record(character_id: StringName, stage_id: StringName, difficulty_id: StringName) -> Dictionary:
+	var records: Dictionary = _snapshot.character_progress.records.get(String(character_id), {})
+	return _record_for(records, stage_id, difficulty_id)
+
+
+func _record_for(records: Dictionary, stage_id: StringName, difficulty_id: StringName) -> Dictionary:
+	var stage_records: Dictionary = records.get(String(stage_id), {})
 	var entry: Dictionary = stage_records.get(String(difficulty_id), {})
 	return entry.duplicate()
 
@@ -113,17 +185,24 @@ func can_start(stage_id: StringName, difficulty_id: StringName) -> bool:
 	return scene != null and scene.can_instantiate()
 
 
-func begin_run(stage_id: StringName, difficulty_id: StringName) -> Dictionary:
-	if _last_issued_run >= SaveStore.MAX_RUN_ID or not can_start(stage_id, difficulty_id):
+func begin_run(stage_id: StringName, difficulty_id: StringName, character_id: StringName = &"") -> Dictionary:
+	if character_id.is_empty():
+		character_id = selected_character_id()
+	var character := character_definition(character_id)
+	if character == null or not character_unlocked(character_id) \
+			or _last_issued_run >= SaveStore.MAX_RUN_ID or not can_start(stage_id, difficulty_id):
 		return {}
 	_last_issued_run += 1
 	_active_run_id = _last_issued_run
+	_active_character_id = character_id
 	_active_stage = stage_definition(stage_id)
 	_active_difficulty = difficulty_definition(difficulty_id)
 	_pending_outcome.clear()
 
 	var bonuses := _permanent_bonuses()
 	return {
+		&"character_id": character_id,
+		&"character_definition": character,
 		&"stage_id": stage_id,
 		&"difficulty_id": difficulty_id,
 		&"scene": _active_stage.scene,
@@ -164,12 +243,18 @@ func settle(
 	var base_earned := clampi(reward, 0, SaveStore.MAX_CURRENCY - prior - chest_earned)
 	next.profile.star_essence = prior + base_earned + chest_earned
 	next.settlement.last_run_id = run_id
-	_update_record(next, victory, kills, level, active_seconds)
+	_update_record(next.profile.best_records, victory, kills, level, active_seconds)
+	var character_records: Dictionary = next.character_progress.records
+	var character_key := String(_active_character_id)
+	var personal: Dictionary = character_records.get(character_key, {})
+	_update_record(personal, victory, kills, level, active_seconds)
+	character_records[character_key] = personal
 	if not _save(next):
 		return _result(&"save_failed")
 
 	_pending_outcome.clear()
 	_active_run_id = 0
+	_active_character_id = &""
 	_active_stage = null
 	_active_difficulty = null
 	var receipt := _result(&"ok", balance() - prior, not hard_was_unlocked and difficulty_unlocked(HARD.id))
@@ -239,7 +324,7 @@ func _permanent_bonuses() -> Dictionary:
 
 
 func _valid_outcome(victory: bool, kills: int, level: int, active_seconds: float) -> bool:
-	if _active_stage == null or _active_difficulty == null:
+	if _active_character_id.is_empty() or _active_stage == null or _active_difficulty == null:
 		return false
 	if kills < 0 or kills > MAX_ENEMIES or level < 1 or level > MAX_LEVEL \
 		or not is_finite(active_seconds) or active_seconds < 0.0 or active_seconds > MAX_ACTIVE_SECONDS:
@@ -247,10 +332,9 @@ func _valid_outcome(victory: bool, kills: int, level: int, active_seconds: float
 	return not victory or active_seconds >= _active_stage.target_survival_seconds
 
 
-func _update_record(next: Dictionary, victory: bool, kills: int, level: int, seconds: float) -> void:
+func _update_record(records: Dictionary, victory: bool, kills: int, level: int, seconds: float) -> void:
 	var stage_id := String(_active_stage.id)
 	var difficulty_id := String(_active_difficulty.id)
-	var records: Dictionary = next.profile.best_records
 	var stage_records: Dictionary = records.get(stage_id, {})
 	var prior: Dictionary = stage_records.get(difficulty_id, {})
 	stage_records[difficulty_id] = {

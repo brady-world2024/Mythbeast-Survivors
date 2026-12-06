@@ -10,7 +10,6 @@ display_name = "Swift Steps"
 description = "Move faster and avoid danger."
 category = "Passive"
 icon = ExtResource("2_icon")
-starting_rank = 0
 max_rank = 5
 rank_values = Array[Dictionary]([{"bonus_percent": 8}, {"bonus_percent": 16}, {"bonus_percent": 24}, {"bonus_percent": 32}, {"bonus_percent": 40}])
 limits = {}

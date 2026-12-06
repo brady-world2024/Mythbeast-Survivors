@@ -1,15 +1,17 @@
 extends Node
 
-enum Screen { MENU, SETTINGS, CREDITS, STAGES, UPGRADES, GROVE }
+enum Screen { MENU, SETTINGS, CREDITS, STAGES, UPGRADES, GROVE, CHARACTERS }
 
 const ProgressionService = preload("res://core/persistence/progression_service.gd")
 const AudioFeedback = preload("res://core/audio/audio_feedback.gd")
+const English = preload("res://data/localization/english.gd")
 const Comfort = preload("res://features/presentation/comfort.gd")
 const AUDIO_DRAIN_MS := 120
 const SCREEN_PATHS: Dictionary[Screen, String] = {
 	Screen.MENU: "res://ui/screens/main_menu.tscn",
 	Screen.SETTINGS: "res://ui/screens/settings_screen.tscn",
 	Screen.CREDITS: "res://ui/screens/credits_screen.tscn",
+	Screen.CHARACTERS: "res://ui/screens/character_select.tscn",
 	Screen.STAGES: "res://ui/screens/stage_select.tscn",
 	Screen.UPGRADES: "res://ui/screens/permanent_upgrades.tscn",
 }
@@ -24,6 +26,7 @@ var service: ProgressionService
 
 var _screen: Node
 var _active_route := Screen.MENU
+var _active_character: StringName
 var _active_stage: StringName
 var _active_difficulty: StringName
 var _audio_enabled := DisplayServer.get_name() != "headless"
@@ -52,8 +55,8 @@ func _notification(what: int) -> void:
 			match _active_route:
 				Screen.MENU:
 					request_quit()
-				Screen.SETTINGS, Screen.CREDITS, Screen.STAGES, Screen.UPGRADES:
-					_show_screen.call_deferred(Screen.MENU)
+				Screen.SETTINGS, Screen.CREDITS, Screen.STAGES, Screen.UPGRADES, Screen.CHARACTERS:
+					_back_from.call_deferred(_active_route, _screen.get_instance_id())
 
 
 func request_quit(exit_code: int = 0) -> void:
@@ -73,28 +76,34 @@ func request_quit(exit_code: int = 0) -> void:
 func _choose_stage(stage: StringName, difficulty: StringName, source_id: int) -> void:
 	if not _is_current(Screen.STAGES, source_id):
 		return
-	if not _start_run(stage, difficulty):
+	var character := service.selected_character_id()
+	if not service.character_unlocked(character):
+		_screen.call(&"show_start_error", English.HERO_UNAVAILABLE)
+	elif not _start_run(stage, difficulty, character):
 		_screen.call(&"show_start_error")
 
 
 func _restart_grove(source_id: int) -> void:
 	if _is_current(Screen.GROVE, source_id):
-		_start_run(_active_stage, _active_difficulty)
+		_start_run(_active_stage, _active_difficulty, _active_character)
 
 
-func _start_run(stage: StringName, difficulty: StringName) -> bool:
+func _start_run(stage: StringName, difficulty: StringName, character: StringName) -> bool:
 	if _quitting:
 		return false
-	var config := service.begin_run(stage, difficulty)
+	var config := service.begin_run(stage, difficulty, character)
 	var scene := config.get("scene") as PackedScene
 	if scene == null or not scene.can_instantiate():
 		return false
 
 	var next := scene.instantiate()
-	next.call(&"configure_run", config, service.settle)
+	if not bool(next.call(&"configure_run", config, service.settle)):
+		next.free()
+		return false
 	next.connect(&"back_requested", _show_screen.bind(Screen.MENU), CONNECT_DEFERRED)
 	next.connect(&"stages_requested", _show_screen.bind(Screen.STAGES), CONNECT_DEFERRED)
 	next.connect(&"restart_requested", _restart_grove.bind(next.get_instance_id()), CONNECT_DEFERRED)
+	_active_character = config["character_id"]
 	_active_stage = stage
 	_active_difficulty = difficulty
 	_replace_screen(next, Screen.GROVE)
@@ -117,20 +126,66 @@ func _show_screen(destination: Screen) -> void:
 	match destination:
 		Screen.MENU:
 			next.set("service", service)
-			next.connect(&"play_requested", _show_screen.bind(Screen.STAGES), CONNECT_DEFERRED)
+			next.connect(&"play_requested", _show_screen.bind(Screen.CHARACTERS), CONNECT_DEFERRED)
 			next.connect(&"upgrades_requested", _show_screen.bind(Screen.UPGRADES), CONNECT_DEFERRED)
 			next.connect(&"settings_requested", _show_screen.bind(Screen.SETTINGS), CONNECT_DEFERRED)
 			next.connect(&"credits_requested", _show_screen.bind(Screen.CREDITS), CONNECT_DEFERRED)
+		Screen.CHARACTERS:
+			var source_id := next.get_instance_id()
+			next.call(&"configure", service.characters(), service.unlocked_character_ids(),
+				service.selected_character_id(), service.balance())
+			next.connect(&"continue_requested", _continue_to_stages.bind(source_id), CONNECT_DEFERRED)
+			next.connect(&"select_requested", _select_character.bind(source_id))
+			next.connect(&"unlock_requested", _unlock_character.bind(source_id))
 		Screen.STAGES:
 			next.set("service", service)
+			var selected := service.character_definition(service.selected_character_id())
+			next.set("hero_name", selected.display_name if selected != null else "")
 			next.set("selected_stage_id", _active_stage)
 			next.set("selected_difficulty_id", _active_difficulty)
 			next.connect(&"start_requested", _choose_stage.bind(next.get_instance_id()), CONNECT_DEFERRED)
 		Screen.SETTINGS, Screen.UPGRADES:
 			next.set("service", service)
 	if destination != Screen.MENU:
-		next.connect(&"back_requested", _show_screen.bind(Screen.MENU), CONNECT_DEFERRED)
+		next.connect(&"back_requested", _back_from.bind(destination, next.get_instance_id()), CONNECT_DEFERRED)
 	_replace_screen(next, destination)
+
+
+func _back_from(route: Screen, source_id: int) -> void:
+	if _is_current(route, source_id):
+		_show_screen(Screen.CHARACTERS if route == Screen.STAGES else Screen.MENU)
+
+
+func _continue_to_stages(source_id: int) -> void:
+	if not _is_current(Screen.CHARACTERS, source_id):
+		return
+	if service.character_unlocked(service.selected_character_id()):
+		_show_screen(Screen.STAGES)
+	else:
+		_refresh_character_screen(&"locked")
+
+
+func _select_character(id: StringName, source_id: int) -> void:
+	if not _is_current(Screen.CHARACTERS, source_id):
+		return
+	var status := service.select_character(id)
+	_refresh_character_screen(&"" if status == &"ok" else status)
+
+
+func _unlock_character(id: StringName, cost: int, source_id: int) -> void:
+	if not _is_current(Screen.CHARACTERS, source_id):
+		return
+	var status := service.purchase_character(id, cost)
+	if status == &"ok":
+		_audio_feedback.play_cue(&"purchase")
+		status = &"unlocked"
+	elif status == &"stale":
+		status = &"invalid"
+	_refresh_character_screen(status)
+
+
+func _refresh_character_screen(status: StringName) -> void:
+	_screen.call(&"refresh", service.unlocked_character_ids(), service.selected_character_id(), service.balance(), status)
 
 
 func _replace_screen(next: Node, destination: Screen) -> void:

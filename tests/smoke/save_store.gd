@@ -1,6 +1,7 @@
 extends SceneTree
 
 const STORE_PATH := "res://core/persistence/save_store.gd"
+const SaveStore := preload("res://core/persistence/save_store.gd")
 const ProgressionService := preload("res://core/persistence/progression_service.gd")
 const M5_PROFILE := "res://tests/fixtures/m5-profile-v1.json"
 
@@ -49,7 +50,7 @@ func _test_round_trip() -> void:
 	var store = _store_script.new(path)
 	var snapshot: Dictionary = store.load_snapshot()
 	_check(store.load_status == &"new" and FileAccess.file_exists(path), "First load creates a versioned primary")
-	_check(snapshot.schema_version == 1 and snapshot.profile.star_essence == 0 and snapshot.settlement.last_run_id == 0,
+	_check(snapshot.schema_version == SaveStore.SCHEMA_VERSION and snapshot.profile.star_essence == 0 and snapshot.settlement.last_run_id == 0,
 		"First load starts with an empty profile and settlement history")
 	_check(is_equal_approx(snapshot.settings.music_volume, 0.43) and is_equal_approx(snapshot.settings.sfx_volume, 0.8),
 		"First load preserves the authored audio balance")
@@ -92,7 +93,7 @@ func _test_m5_profile() -> void:
 		"The current version writes the legacy profile with a changed effects preference")
 	var reopened := ProgressionService.new(path)
 	var current: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	_check(current is Dictionary and current.schema_version == saved.schema_version
+	_check(current is Dictionary and current.schema_version == SaveStore.SCHEMA_VERSION
 		and current.profile == saved.profile and current.settlement == saved.settlement,
 		"Writing and reopening retain all legacy currency, ranks, records and settlement data")
 	_check(reopened.can_start(&"whispering_grove", &"hard")
@@ -159,7 +160,7 @@ func _test_corruption_and_recovery() -> void:
 
 func _test_unsupported_schema() -> void:
 	var path := _root.path_join("future-version.json")
-	var future := "{\"schema_version\":2,\"profile\":{\"star_essence\":123}}"
+	var future := JSON.stringify({"schema_version": SaveStore.SCHEMA_VERSION + 1, "profile": {"star_essence": 123}})
 	_write(path, future)
 	var store = _store_script.new(path)
 	var snapshot: Dictionary = store.load_snapshot()

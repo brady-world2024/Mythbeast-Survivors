@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="244" height="300" viewBox="-61 -144 122 150">
+  <defs>
+    <linearGradient id="helmet" x2="30%" y2="100%"><stop stop-color="#a5c785"/><stop offset=".56" stop-color="#79a26e"/><stop offset="1" stop-color="#587b5b"/></linearGradient>
+    <linearGradient id="armor" x2="25%" y2="100%"><stop stop-color="#b5ce88"/><stop offset="1" stop-color="#6e9861"/></linearGradient>
+    <linearGradient id="shield" x2="35%" y2="100%"><stop stop-color="#e0b772"/><stop offset="1" stop-color="#ab744e"/></linearGradient>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-23-24q-7 5-9 14-1 9 12 9h9q6-2 7-10l-1-13m27 0q7 5 9 14 1 9-12 9h-9q-6-2-7-10l1-13" fill="#694e43" stroke="#503d3a" stroke-width="3.5"/>
+    <path d="M-28-7q8 3 16 2m24 0q8 1 15-2" fill="none" stroke="#bd8964" stroke-width="2.4"/>
+    <path d="M-27-60q-14 3-17 17-2 9 7 13 7 0 11-10m48-20q13 4 18 16 2 9-5 13-8 0-12-10" fill="#bc805b" stroke="#614942" stroke-width="3.5"/>
+    <path d="M-28-28q-1-16 4-30 9-11 24-10 15 0 24 10 5 13 4 30-6 12-28 13-22-1-28-13Z" fill="url(#armor)" stroke="#475c47" stroke-width="3.5"/>
+    <path d="M-24-43q12 5 24 4t24-4m-48 15q11 6 24 6t24-6m-24-14v20" fill="none" stroke="#587851" stroke-width="2.3"/>
+    <path d="M-45-48q4-12 16-15 8 0 12 7-2 8-8 13-13 3-20-5m66-10q5-6 13-3 11 5 13 15-8 7-20 3-5-5-6-15Z" fill="url(#armor)" stroke="#475c47" stroke-width="3"/>
+    <path d="M-39-49q4-7 13-9m56 1q9 2 12 9" fill="none" stroke="#dae4a7" stroke-width="2.5"/>
+    <path d="M-15-47q2-8 9-8L17-29l-6 4Z" fill="#ba8c5e" stroke="#735641" stroke-width="2"/>
+    <path d="M-43-103q4-19 21-28 22-10 43-1 20 8 25 28 4 17-3 29-7 16-21 21-17 5-36 2-22-2-31-20-5-11 2-31Z" fill="url(#helmet)" stroke="#405543" stroke-width="3.7"/>
+    <path d="M-39-108q7-16 24-21 7-2 14-1m5 0q12 0 22 7" fill="none" stroke="#d5e3a5" stroke-width="2.8"/>
+    <path d="M-43-97q11-13 32-15 15-2 26 1 19 4 29 16M-41-79q11 12 42 13 26 0 40-13" fill="none" stroke="#577b57" stroke-width="2.5"/>
+    <path d="M-15-130q-7 15-8 35t6 30m30-64q8 20 8 37-1 19-6 28" fill="none" stroke="#d0dba0" stroke-width="2.3" opacity=".79"/>
+    <path d="M-12-61q10 5 24 1" fill="none" stroke="#b9c98d" stroke-width="2.5"/>
+    <path d="M-8-120q-11-9-11-21 12-3 20 9-1 8-5 13Z" fill="#d5d58e" stroke="#5c6e53" stroke-width="2.4"/>
+    <path d="M-7-123q-4-8-9-14" fill="none" stroke="#82925f" stroke-width="1.7"/>
+    <path d="M-54-38q11-9 25-6 8 6 8 16-1 13-13 21-13-4-20-15-5-8 0-16Z" fill="#f0cc85" stroke="#614d40" stroke-width="3.4"/>
+    <path d="M-50-36q10-6 20-4 5 5 5 12-1 11-10 17-11-4-16-13-4-6 1-12Z" fill="url(#shield)" stroke="#956746" stroke-width="1.8"/>
+    <path d="M-50-28q10 2 15-5 4-2 7 1m-9 11q4-1 8-7" fill="none" stroke="#866047" stroke-width="2"/>
+  </g>
+</svg>

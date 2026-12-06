@@ -10,6 +10,7 @@ enum RunState { PLAYING, PAUSED, CHOOSING_UPGRADE, ENDED, CHOOSING_TREASURE }
 const English = preload("res://data/localization/english.gd")
 const EvolutionDefinition = preload("res://data/definitions/evolution_definition.gd")
 const BasicAttack = preload("res://features/combat/basic_attack.gd")
+const CharacterDefinition = preload("res://data/definitions/character_definition.gd")
 const Player = preload("res://features/player/player.gd")
 const EliteVariantDefinition = preload("res://data/definitions/elite_variant_definition.gd")
 const EnemyActor = preload("res://features/enemies/enemy_actor.gd")
@@ -74,7 +75,7 @@ var _placement_retry := 0.0
 var _clock_second := -1
 var run_id := 0
 var _difficulty: DifficultyDefinition
-var _run_setup: Dictionary
+var _treasure_essence_capacity := -1
 var _settle: Callable
 var _reward_panel: RunRewards
 var _reward_saved := false
@@ -82,23 +83,25 @@ var _run_won := false
 var _settlement_chest_essence := 0
 
 
-func configure_run(setup: Dictionary, settle_run: Callable) -> void:
-	_run_setup = setup
+func configure_run(setup: Dictionary, settle_run: Callable) -> bool:
+	var character := setup.get("character_definition") as CharacterDefinition
+	var player := get_node("%Player") as Player
+	if not player.configure_run(character, int(setup.get("bonus_hp", 0)),
+			float(setup.get("magic_multiplier", 1.0)), float(setup.get("speed_multiplier", 1.0))):
+		return false
+	_treasure_essence_capacity = int(setup.get("treasure_essence_capacity", -1))
 	var authored_level := setup.get("level_definition") as LevelDefinition
 	if authored_level != null:
 		definition = authored_level
 	run_id = int(setup["run_id"])
 	_difficulty = setup.get("difficulty") as DifficultyDefinition
 	_settle = settle_run
+	return true
 
 
 func _ready() -> void:
 	_feedback.camera = _camera
-	_treasure_rewards = TreasureRewards.new(treasure_reward_rules, int(_run_setup.get("treasure_essence_capacity", -1)))
-	if not _run_setup.is_empty():
-		_player.initialize_run_bonuses(int(_run_setup["bonus_hp"]), float(_run_setup["magic_multiplier"]),
-			float(_run_setup["speed_multiplier"]))
-		_run_setup = {}
+	_treasure_rewards = TreasureRewards.new(treasure_reward_rules, _treasure_essence_capacity)
 	_spawner.difficulty = _difficulty
 	%Player.position = definition.player_start
 	if definition.environment_scene != null:
@@ -225,8 +228,7 @@ func _show_game_over() -> void:
 
 func _finish_run(panel: Control, focus: Button) -> void:
 	_state = RunState.ENDED
-	_player.get_node("BasicAttack").set_physics_process(false)
-	_player.abilities.stop()
+	_player.stop_run()
 	_clear_projectiles()
 	_offered_ids.clear()
 	_treasure_offer.clear()

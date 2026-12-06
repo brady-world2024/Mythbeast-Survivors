@@ -26,7 +26,7 @@ func set_rank(new_rank: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not health.is_alive() or not is_instance_valid(projectile_parent):
+	if _projectile_count <= 0 or not health.is_alive() or not is_instance_valid(projectile_parent):
 		return
 	_cooldown = move_toward(_cooldown, 0.0, delta)
 	if _cooldown > 0.0:
@@ -46,4 +46,5 @@ func _physics_process(delta: float) -> void:
 		projectile_parent.add_child(projectile)
 		projectile.launch(origin, Projectile.fan_direction(aim, index, _projectile_count, _spread), _shot)
 	_cooldown = _shot.attack_interval
+	cast.emit()
 	Feedback.sound(self, &"bolt_fire")

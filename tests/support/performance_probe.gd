@@ -1,6 +1,7 @@
 extends SceneTree
-## Render-load fixture. Invoke with menu, -1 (idle), 10, 20, 28, or 0 (boss). Options: basic, elite, advanced, phase1, reduced.
+## Render-load fixture. Invoke with menu, -1 (idle), 10, 20, 28, or 0 (boss). Options: basic, elite, advanced, phase1, reduced, hero=<id>, signature.
 
+const Roster := preload("res://data/character_roster.gd")
 const AppFixture := preload("res://tests/support/app_fixture.gd")
 const Arena := preload("res://features/levels/whispering_grove/whispering_grove.tscn")
 const Player = preload("res://features/player/player.gd")
@@ -53,21 +54,26 @@ func _run() -> void:
 	var process_peak := 0.0
 	var peak_nodes := 0
 	var peak_projectiles := 0
+	var talent_observed := false
 	var active_min := 1000
 	var active_max := 0
-	for frame in range(45):
+	for frame in range(75 if argument.has("signature") else 45):
 		await physics_frame
 	var boss: Node = _arena.get("_boss") if count == 0 else null
 	if count == 0 and not _is_boss_phase(boss, boss_phase):
 		return
 	for frame in range(SAMPLE_TICKS):
-		if count > 0 and not argument.has("basic") and frame % 30 == 0:
+		if argument.has("signature") and frame % 120 == 0 and _player.definition.id == &"bram":
+			_player.receive_damage(14)
+		if count > 0 and not argument.has("basic") and not argument.has("signature") and frame % 30 == 0:
 			_emit_projectile_burst()
 		if count >= 0:
 			_cycle_movement(frame)
 		var start := Time.get_ticks_usec()
 		await process_frame
 		sample.append(float(Time.get_ticks_usec() - start) * 0.001)
+		if argument.has("signature") and not talent_observed:
+			talent_observed = _talent_presented()
 		var actors := get_nodes_in_group(&"combat_enemies").size()
 		var projectiles := get_nodes_in_group(&"arcane_bolts").size() + get_nodes_in_group(&"thorn_projectiles").size()
 		active_min = mini(active_min, actors)
@@ -81,8 +87,8 @@ func _run() -> void:
 		return
 	sample.sort()
 	print("Profile scenario=", scenario, " boss_phase=", boss_phase if count == 0 else 0,
-		" options=", argument.slice(1), " reduced_effects=", Comfort.reduced_effects, " active_min=", active_min, " active_max=", active_max,
-		" samples=", SAMPLE_TICKS, " measured_fps=", 1000.0 * SAMPLE_TICKS / sample.reduce(func(sum: float, value: float) -> float: return sum + value, 0.0), " median_ms=", sample[floori(SAMPLE_TICKS * 0.5)],
+		" hero=", _player.definition.id if _player != null else &"", " options=", argument.slice(1), " reduced_effects=", Comfort.reduced_effects, " active_min=", active_min, " active_max=", active_max,
+		" talent_observed=", talent_observed, " samples=", SAMPLE_TICKS, " measured_fps=", 1000.0 * SAMPLE_TICKS / sample.reduce(func(sum: float, value: float) -> float: return sum + value, 0.0), " median_ms=", sample[floori(SAMPLE_TICKS * 0.5)],
 		" p95_ms=", sample[floori(float(SAMPLE_TICKS) * 0.95)], " max_ms=", sample.back(),
 		" peak_nodes=", peak_nodes, " peak_projectiles=", peak_projectiles,
 		" draw_peak=", draw_peak, " physics_peak_ms=", physics_peak, " process_peak_ms=", process_peak,
@@ -97,9 +103,18 @@ func _run() -> void:
 
 func _prepare_arena(count: int, boss_phase: int, options: PackedStringArray) -> bool:
 	_arena = Arena.instantiate() as Node2D
+	var hero_id := Roster.DEFAULT_ID
+	for option in options:
+		if option.begins_with("hero="):
+			hero_id = StringName(option.trim_prefix("hero="))
+	var hero := Roster.new().find(hero_id)
+	_player = _arena.get_node("%Player") as Player
+	if not _player.configure_run(hero):
+		_arena.free()
+		push_error("Unknown or invalid hero for performance scenario: %s" % hero_id)
+		return false
 	root.add_child(_arena)
 	_arena.get_node("%WaveSpawner").stop()
-	_player = _arena.get_node("%Player") as Player
 	_effects = _arena.get_node("%Effects") as Node2D
 	_player.health.configure(2000)
 	_prepare_build(count, options)
@@ -113,8 +128,10 @@ func _prepare_arena(count: int, boss_phase: int, options: PackedStringArray) -> 
 		if timeline.phase != Timeline.Phase.BOSS_FIGHT:
 			push_error("Boss did not enter the fight.")
 			return false
+		var boss := _arena.get("_boss") as Node2D
+		if options.has("signature"):
+			_player.position = boss.position + Vector2(75, 40)
 		if boss_phase == 2:
-			var boss: Node = _arena.get("_boss")
 			var health := boss.get_node("Health")
 			var phase_two_health := floori(float(health.get("maximum")) / 2.0)
 			var damage := int(health.get("current")) - phase_two_health
@@ -124,6 +141,9 @@ func _prepare_arena(count: int, boss_phase: int, options: PackedStringArray) -> 
 
 
 func _prepare_build(count: int, options: PackedStringArray) -> void:
+	if options.has("signature"):
+		_prepare_signature_build()
+		return
 	if options.has("basic"):
 		return
 	if not options.has("advanced"):
@@ -142,6 +162,37 @@ func _prepare_build(count: int, options: PackedStringArray) -> void:
 		for rank in 3:
 			abilities.apply_upgrade(id)
 	if count == 0:
+		abilities.apply_evolution(&"inferno_barrier")
+
+
+func _talent_presented() -> bool:
+	var talent := _player.get_node_or_null("CharacterTalent")
+	if talent == null:
+		return false
+	match _player.definition.id:
+		&"aster":
+			return float(talent.get("_flash")) > 0.0
+		&"bram":
+			return float(talent.get("_protection")) > 0.0
+		&"lumi":
+			return float(talent.get("_pulse")) > 0.0
+	return false
+
+
+func _prepare_signature_build() -> void:
+	var abilities := _player.abilities
+	var upgrades: Array[StringName] = []
+	match _player.definition.id:
+		&"aster":
+			upgrades = [&"arcane_bolt", &"chain_lightning", &"frost_touch"]
+		&"bram":
+			upgrades = [&"spirit_blades", &"flame_aura", &"iron_guard"]
+		&"lumi":
+			upgrades = [&"thorn_volley", &"healing_sprite", &"meteor_bloom"]
+	for id in upgrades:
+		while abilities.rank_of(id) < 3 and abilities.apply_upgrade(id):
+			pass
+	if _player.definition.id == &"bram":
 		abilities.apply_evolution(&"inferno_barrier")
 
 
@@ -168,6 +219,8 @@ func _build_enemy_mix(count: int, include_elite: bool) -> void:
 
 
 func _emit_projectile_burst() -> void:
+	if _player.abilities.bolt == null:
+		return
 	for index in range(8):
 		var bolt := BOLT.instantiate() as Projectile
 		_effects.add_child(bolt)

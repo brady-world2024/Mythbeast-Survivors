@@ -1,7 +1,9 @@
 extends RefCounted
 ## Reads and commits validated local snapshots. One process owns the writer.
 
-const SCHEMA_VERSION := 1
+const CharacterRoster = preload("res://data/character_roster.gd")
+const LEGACY_SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
 const MAX_CURRENCY := 1_000_000_000
 const MAX_RUN_ID := 1_000_000_000
 const DEFAULT_MUSIC_VOLUME := 0.43
@@ -19,6 +21,7 @@ var _backup_path: String
 var _upgrade_caps: Dictionary[String, int] = {}
 var _stage_ids: Array[String] = []
 var _difficulty_ids: Array[String] = []
+var _character_ids: Array[String] = []
 
 
 func _init(
@@ -35,12 +38,15 @@ func _init(
 		_stage_ids.append(String(id))
 	for id in difficulty_ids:
 		_difficulty_ids.append(String(id))
+	for character in CharacterRoster.new().characters():
+		_character_ids.append(String(character.id))
 
 
 static func default_snapshot() -> Dictionary:
 	return {
 		"schema_version": SCHEMA_VERSION,
 		"profile": {"star_essence": 0, "permanent_upgrades": {}, "best_records": {}},
+		"character_progress": _default_character_progress(),
 		"settings": {"music_volume": DEFAULT_MUSIC_VOLUME, "sfx_volume": DEFAULT_SFX_VOLUME, "reduced_effects": false},
 		"settlement": {"last_run_id": 0},
 	}
@@ -158,6 +164,10 @@ func _read_candidate(path: String) -> Dictionary:
 	var version := _integer_or(raw.get("schema_version"), 1, MAX_RUN_ID, 0)
 	if version > SCHEMA_VERSION:
 		return {"status": &"unsupported", "snapshot": {}}
+	if version == LEGACY_SCHEMA_VERSION:
+		# Migrate the read candidate in memory. The next real transaction writes it.
+		raw["schema_version"] = SCHEMA_VERSION
+		raw["character_progress"] = _default_character_progress()
 	var normalized := _normalize(raw)
 	return {"status": &"damaged" if normalized.is_empty() else &"loaded", "snapshot": normalized}
 
@@ -191,6 +201,7 @@ func _normalize(raw: Dictionary) -> Dictionary:
 			"permanent_upgrades": ranks,
 			"best_records": _normalize_records(_dictionary_or_empty(profile.get("best_records"))),
 		},
+		"character_progress": _normalize_character_progress(_dictionary_or_empty(raw.get("character_progress"))),
 		"settings": {
 			"music_volume": _float_or(settings.get("music_volume"), 0.0, 1.0, DEFAULT_MUSIC_VOLUME),
 			"sfx_volume": _float_or(settings.get("sfx_volume"), 0.0, 1.0, DEFAULT_SFX_VOLUME),
@@ -198,6 +209,39 @@ func _normalize(raw: Dictionary) -> Dictionary:
 		},
 		"settlement": {"last_run_id": run_id},
 	}
+
+
+static func _default_character_progress() -> Dictionary:
+	var aster := String(CharacterRoster.DEFAULT_ID)
+	return {"unlocked_characters": [aster], "last_selected_character": aster, "records": {}}
+
+
+func _normalize_character_progress(source: Dictionary) -> Dictionary:
+	var aster := String(CharacterRoster.DEFAULT_ID)
+	var unlocked: Array[String] = [aster]
+	var ids: Variant = source.get("unlocked_characters")
+	if ids is Array:
+		for candidate: Variant in ids:
+			if candidate is String or candidate is StringName:
+				var id := String(candidate)
+				if _character_ids.has(id) and not unlocked.has(id):
+					unlocked.append(id)
+	var selected: Variant = source.get("last_selected_character")
+	var selected_id := String(selected) if selected is String or selected is StringName else aster
+	return {
+		"unlocked_characters": unlocked,
+		"last_selected_character": selected_id if unlocked.has(selected_id) else aster,
+		"records": _normalize_character_records(_dictionary_or_empty(source.get("records"))),
+	}
+
+
+func _normalize_character_records(source: Dictionary) -> Dictionary:
+	var records := {}
+	for character_id in _character_ids:
+		var stages := _normalize_records(_dictionary_or_empty(source.get(character_id)))
+		if not stages.is_empty():
+			records[character_id] = stages
+	return records
 
 
 func _normalize_records(source: Dictionary) -> Dictionary:

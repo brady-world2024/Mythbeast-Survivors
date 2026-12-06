@@ -89,6 +89,8 @@ func _test_safe_area() -> void:
 func _test_settings(test_dir: String) -> void:
 	var path := test_dir.path_join("old-settings.json")
 	var old := Store.default_snapshot()
+	old.schema_version = 1
+	old.erase("character_progress")
 	old.profile.star_essence = 37
 	old.profile.permanent_upgrades["arcane_focus"] = 2
 	old.settings = {"music_volume": 0.29, "sfx_volume": 0.64}
@@ -110,10 +112,10 @@ func _test_settings(test_dir: String) -> void:
 		"An invalid audio value rejects the combined settings write without changing comfort.")
 	_check(reopened.set_settings(0.0, 0.91, false), "Reduced effects can be turned off again.")
 	var final := Store.new(path).load_snapshot()
-	_check(final.schema_version == 1 and final.settlement.last_run_id == 11
+	_check(final.schema_version == Store.SCHEMA_VERSION and final.settlement.last_run_id == 11
 		and final.profile.star_essence == 37 and final.profile.permanent_upgrades.get("arcane_focus") == 2
 		and _matches(final.settings, 0.0, 0.91, false),
-		"Both changes persist in schema v1 with the original progress and settlement marker.")
+		"Both changes persist in the current schema with the original progress and settlement marker.")
 
 	var optional_path := test_dir.path_join("no-settings.json")
 	old.erase("settings")

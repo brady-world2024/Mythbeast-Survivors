@@ -53,13 +53,16 @@ func _run() -> void:
 		await _check_secondary_menu_navigation()
 
 	await _press("Play")
-	_check(_screen_name() == &"StageSelect", "Play opens stage selection")
+	_check(_screen_name() == &"CharacterSelect", "Play opens character selection")
+	await _capture("character-selection")
+	await _press("Continue")
+	_check(_screen_name() == &"StageSelect", "Continuing opens stage selection")
 	await _press("StartAdventure")
 	_check(_screen_name() == GROVE, "Play opens Whispering Grove")
 	var player := _screen().find_child("Player", true, false) as CharacterBody2D
 	if _check(player != null, "The arena owns a reusable player") and not gate_only:
 		var definition := player.get("definition") as Resource
-		_check(definition != null and definition.get("id") == &"grove_keeper", "The player references the grove keeper definition")
+		_check(definition != null and definition.get("id") == &"aster", "The shared player uses Aster as its default definition")
 		_check(player.get_node("VisualAnchor").get_child_count() == 1, "The player instantiates the definition's visual")
 	_check(_screen().find_child("Camera2D", true, false) is Camera2D, "The arena owns a camera")
 	if not gate_only:
@@ -79,6 +82,7 @@ func _run() -> void:
 	_check(not paused and _screen_name() == MENU, "Paused return opens a running main menu")
 	if not gate_only:
 		await _press("Play")
+		await _press("Continue")
 		await _press("StartAdventure")
 		_check(not paused and _screen_name() == GROVE, "The grove can be entered again")
 	_finish()

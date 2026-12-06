@@ -40,6 +40,13 @@ theme_override_font_sizes/font_size = 41
 horizontal_alignment = 1
 autowrap_mode = 3
 
+[node name="CurrentHero" type="Label" parent="SafeArea/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LightCaption"
+horizontal_alignment = 1
+autowrap_mode = 3
+
 [node name="Balance" parent="SafeArea/Layout" instance=ExtResource("4_balance")]
 unique_name_in_owner = true
 layout_mode = 2

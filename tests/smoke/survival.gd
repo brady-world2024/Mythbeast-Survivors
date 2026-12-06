@@ -29,6 +29,8 @@ func _run() -> void:
 	await process_frame
 	_press(_button(_screen(), "Play"))
 	await _settle()
+	_press(_button(_screen(), "Continue"))
+	await _settle()
 	_press(_button(_screen(), "StartAdventure"))
 	await _settle()
 	_bind()

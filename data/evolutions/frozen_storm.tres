@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = &"frozen_storm"
 display_name = "Frozen Storm"
-description = "Chain Lightning jumps slow enemies and deal 15% more damage."
+description = "Arcane Bolt's lightning jumps slow enemies and deal 15% more damage."
 category = "Modifier"
 icon = ExtResource("2")
 max_rank = 1

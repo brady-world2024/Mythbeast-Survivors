@@ -29,8 +29,9 @@ func _run() -> void:
 	await _open_app()
 	_check(_balance() == 0 and _rank(HEARTWOOD) == 0 and FileAccess.file_exists(_path), "First launch saves clean defaults")
 	await _press("Play")
+	await _press("Continue")
 	_check(_screen().name == &"StageSelect" and _button("Hard").disabled
-		and _button("CrystalCaverns").disabled, "Play opens stage selection with Hard and the preview stage unavailable")
+		and _button("CrystalCaverns").disabled, "Stage selection shows Hard and the preview stage unavailable")
 	await _capture("stages-locked")
 	_screen().emit_signal(&"start_requested", GROVE, HARD)
 	await _settle()
@@ -113,6 +114,7 @@ func _buy_remaining_upgrades() -> void:
 	_check(_balance() == 0 and _rank(ARCANE) == 1, "Arcane Focus purchases at the authored cost")
 	await _press("Back")
 	await _press("Play")
+	await _press("Continue")
 	await _press("StartAdventure")
 	await _win()
 	await _press("VictoryMainMenu")
@@ -124,6 +126,7 @@ func _buy_remaining_upgrades() -> void:
 
 func _start_hard() -> void:
 	await _press("Play")
+	await _press("Continue")
 	await _press("Hard")
 	await _capture("hard-unlocked")
 	await _press("StartAdventure")
@@ -155,6 +158,7 @@ func _check_hard_victory() -> void:
 	_check(int(record.get("clears", 0)) == 1, "Hard records are separate from Normal")
 	await _press("VictoryStages")
 	_check(_screen().name == &"StageSelect", "Results return directly to stage selection")
+	await _press("Back")
 	await _press("Back")
 
 

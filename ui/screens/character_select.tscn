@@ -1,0 +1,315 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/screens/character_select.gd" id="1_screen"]
+[ext_resource type="Script" path="res://ui/components/safe_area.gd" id="2_safe"]
+[ext_resource type="PackedScene" path="res://ui/components/profile_backdrop.tscn" id="3_backdrop"]
+[ext_resource type="PackedScene" path="res://ui/components/profile_balance.tscn" id="4_balance"]
+
+[sub_resource type="StyleBoxFlat" id="Page"]
+content_margin_left = 16.0
+content_margin_top = 16.0
+content_margin_right = 16.0
+content_margin_bottom = 16.0
+bg_color = Color(0.992, 0.955, 0.87, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.782, 0.702, 0.5, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+shadow_color = Color(0.141, 0.227, 0.196, 0.33)
+shadow_size = 4
+shadow_offset = Vector2(0, 3)
+
+[sub_resource type="StyleBoxFlat" id="Portrait"]
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+bg_color = Color(0.9, 0.85, 0.87, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.455, 0.404, 0.674, 1)
+corner_radius_top_left = 58
+corner_radius_top_right = 58
+corner_radius_bottom_right = 58
+corner_radius_bottom_left = 58
+
+[sub_resource type="StyleBoxFlat" id="Inset"]
+content_margin_left = 9.0
+content_margin_top = 6.0
+content_margin_right = 9.0
+content_margin_bottom = 6.0
+bg_color = Color(0.919, 0.903, 0.799, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[node name="CharacterSelect" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_screen")
+
+[node name="ProfileBackdrop" parent="." instance=ExtResource("3_backdrop")]
+layout_mode = 1
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_safe")
+gutter_override = 24
+
+[node name="Layout" type="VBoxContainer" parent="SafeArea"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="VBoxContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Heading" type="Label" parent="SafeArea/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"DisplayLabel"
+theme_override_font_sizes/font_size = 41
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Subtitle" type="Label" parent="SafeArea/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LightCaption"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Balance" parent="SafeArea/Layout" instance=ExtResource("4_balance")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RosterScroll" type="ScrollContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 120)
+follow_focus = true
+scroll_deadzone = 12
+vertical_scroll_mode = 0
+
+[node name="Roster" type="HBoxContainer" parent="SafeArea/Layout/RosterScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="DetailsScroll" type="ScrollContainer" parent="SafeArea/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+follow_focus = true
+scroll_deadzone = 12
+horizontal_scroll_mode = 0
+
+[node name="DetailsCard" type="PanelContainer" parent="SafeArea/Layout/DetailsScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+theme_override_styles/panel = SubResource("Page")
+
+[node name="Content" type="VBoxContainer" parent="SafeArea/Layout/DetailsScroll/DetailsCard"]
+layout_mode = 2
+mouse_filter = 1
+theme_override_constants/separation = 9
+
+[node name="Lead" type="HBoxContainer" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PortraitFrame" type="PanelContainer" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Lead"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(109, 109)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Portrait")
+
+[node name="HeroPortrait" type="TextureRect" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Lead/PortraitFrame"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Identity" type="VBoxContainer" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Lead"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 1
+
+[node name="HeroName" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Lead/Identity"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+theme_override_font_sizes/font_size = 34
+autowrap_mode = 3
+
+[node name="HeroClass" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Lead/Identity"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="Playstyle" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Lead/Identity"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+autowrap_mode = 3
+
+[node name="HeroDescription" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+autowrap_mode = 3
+
+[node name="Traits" type="PanelContainer" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Inset")
+
+[node name="Row" type="HBoxContainer" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Traits"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeroHealth" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Traits/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_type_variation = &"SectionLabel"
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="Mobility" type="VBoxContainer" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Traits/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="MobilityCaption" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Traits/Row/Mobility"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+theme_override_font_sizes/font_size = 15
+
+[node name="HeroMobility" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Traits/Row/Mobility"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+
+[node name="Offense" type="VBoxContainer" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Traits/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.65
+theme_override_constants/separation = 0
+
+[node name="OffenseCaption" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Traits/Row/Offense"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+theme_override_font_sizes/font_size = 15
+
+[node name="HeroOffense" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Traits/Row/Offense"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+
+[node name="Starting" type="VBoxContainer" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="StartingHeading" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Starting"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+theme_override_font_sizes/font_size = 19
+
+[node name="StartingAbilities" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Starting"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+autowrap_mode = 3
+
+[node name="Talent" type="VBoxContainer" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="TalentCaption" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Talent"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+theme_override_font_sizes/font_size = 15
+
+[node name="TalentName" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Talent"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="TalentDescription" type="Label" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content/Talent"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+autowrap_mode = 3
+
+[node name="HeroAction" type="Button" parent="SafeArea/Layout/DetailsScroll/DetailsCard/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_type_variation = &"SecondaryButton"
+theme_override_font_sizes/font_size = 18
+mouse_default_cursor_shape = 2
+
+[node name="Status" type="Label" parent="SafeArea/Layout"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"LightCaption"
+autowrap_mode = 3
+horizontal_alignment = 1
+
+[node name="Actions" type="HBoxContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Back" type="Button" parent="SafeArea/Layout/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(106, 62)
+layout_mode = 2
+theme_type_variation = &"QuietButton"
+mouse_default_cursor_shape = 2
+
+[node name="Continue" type="Button" parent="SafeArea/Layout/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
+mouse_default_cursor_shape = 2

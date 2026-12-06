@@ -1,6 +1,9 @@
 extends Node2D
 ## The hero's ability ranks, derived stats, and automatic effects for this run.
 
+signal effect_cast
+
+const AbilityCatalog = preload("res://data/ability_catalog.gd")
 const AbilityDefinition = preload("res://data/definitions/ability_definition.gd")
 const EvolutionDefinition = preload("res://data/definitions/evolution_definition.gd")
 const AbilityEffect = preload("res://features/abilities/ability_effect.gd")
@@ -10,6 +13,7 @@ const Targets = preload("res://features/combat/combat_targets.gd")
 const Comfort = preload("res://features/presentation/comfort.gd")
 const Feedback = preload("res://features/presentation/feedback.gd")
 
+const BOLT_TEMPLATE: WeaponDefinition = preload("res://data/weapons/arcane_bolt.tres")
 const ARCANE_BOLT := &"arcane_bolt"
 const CHAIN_LIGHTNING := &"chain_lightning"
 const FLAME_AURA := &"flame_aura"
@@ -23,19 +27,8 @@ const AURA_PULSE_DURATION := 0.27
 const SHIELD_DURATION := 0.24
 const RETALIATION_PULSE_DURATION := 0.32
 
-@export var catalog: Array[AbilityDefinition] = [
-	preload("res://data/abilities/arcane_bolt.tres"),
-	preload("res://data/abilities/chain_lightning.tres"),
-	preload("res://data/abilities/flame_aura.tres"),
-	preload("res://data/abilities/frost_touch.tres"),
-	preload("res://data/abilities/swift_steps.tres"),
-	preload("res://data/abilities/iron_guard.tres"),
-	preload("res://data/abilities/spirit_blades.tres"),
-	preload("res://data/abilities/meteor_bloom.tres"),
-	preload("res://data/abilities/thorn_volley.tres"),
-	preload("res://data/abilities/healing_sprite.tres"),
-]
-@export_range(1, 99) var base_ability_capacity := 6
+@export var catalog: Array[AbilityDefinition] = AbilityCatalog.DEFINITIONS.duplicate()
+@export_range(1, 99) var base_ability_capacity := AbilityCatalog.BASE_CAPACITY
 @export_range(0, 99) var evolution_capacity := 2
 @export var evolution_catalog: Array[EvolutionDefinition] = [
 	preload("res://data/evolutions/frozen_storm.tres"),
@@ -57,10 +50,11 @@ var _ranks: Dictionary[StringName, int] = {}
 var _evolutions: Dictionary[StringName, EvolutionDefinition] = {}
 var _effects: Dictionary[StringName, AbilityEffect] = {}
 var _stopped := false
-var _base_weapon: WeaponDefinition
+var _loadout_initialized := false
 var _magic_multiplier := 1.0
 var _run_magic_bonuses: Dictionary[StringName, float] = {}
 var _run_magic_multiplier := 1.0
+var _run_guard_bonuses: Dictionary[StringName, float] = {}
 var _aura_cooldown := 0.0
 var _aura_pulse := 0.0
 var _retaliation_cooldown := 0.0
@@ -78,25 +72,38 @@ func _ready() -> void:
 		if definition == null or definition.id == &"" or _definitions.has(definition.id):
 			continue
 		_definitions[definition.id] = definition
-		if definition.available:
-			_ranks[definition.id] = clampi(definition.starting_rank, 0, _max_rank(definition))
 	_health.depleted.connect(stop)
 	_health.damaged.connect(_retaliate)
 	_update_processing()
 
 
-func set_base_weapon(weapon: WeaponDefinition, magic_multiplier: float = 1.0) -> void:
-	_base_weapon = weapon
-	_magic_multiplier = magic_multiplier
+func initialize_loadout(loadout: Dictionary[StringName, int]) -> bool:
+	if _loadout_initialized or not is_active():
+		return false
+	var issue := AbilityCatalog.loadout_error(loadout, base_ability_capacity, catalog)
+	if not issue.is_empty():
+		push_error(issue)
+		return false
+	_loadout_initialized = true
+	_ranks.assign(loadout)
+	for id in _ranks:
+		_sync_effect(_definitions[id])
 	_refresh_bolt()
-	for definition in _definitions.values():
-		if rank_of(definition.id) > 0:
-			_sync_effect(definition)
 	_update_processing()
+	return true
+
+
+func set_magic_multiplier(multiplier: float) -> void:
+	_magic_multiplier = multiplier if is_finite(multiplier) and multiplier > 0.0 else 1.0
+	_refresh_bolt()
 
 
 func definition_for(id: StringName) -> AbilityDefinition:
 	return _definitions.get(id)
+
+
+func effect_for(id: StringName) -> AbilityEffect:
+	return _effects.get(id)
 
 
 func rank_of(id: StringName) -> int:
@@ -106,6 +113,8 @@ func rank_of(id: StringName) -> int:
 func can_upgrade(id: StringName) -> bool:
 	var definition := definition_for(id)
 	if not is_active() or definition == null or not definition.available:
+		return false
+	if not definition.required_ability.is_empty() and rank_of(definition.required_ability) == 0:
 		return false
 	var rank := rank_of(id)
 	return rank < _max_rank(definition) and (rank > 0 or _owned_count() < base_ability_capacity)
@@ -243,6 +252,7 @@ func stop() -> void:
 	_stopped = true
 	_run_magic_bonuses.clear()
 	_run_magic_multiplier = 1.0
+	_run_guard_bonuses.clear()
 	_refresh_bolt()
 	clear_transient_effects()
 	for effect in _effects.values():
@@ -257,11 +267,26 @@ func movement_speed(base_speed: float) -> float:
 	return base_speed * (1.0 + _value(SWIFT_STEPS, "bonus_percent") * 0.01)
 
 
+func set_run_guard_bonus(source: StringName, bonus_percent: float) -> bool:
+	if source.is_empty() or not is_finite(bonus_percent) or bonus_percent < 0.0:
+		return false
+	if bonus_percent == 0.0:
+		_run_guard_bonuses.erase(source)
+	elif is_active():
+		_run_guard_bonuses[source] = bonus_percent
+	else:
+		return false
+	return true
+
+
 func damage_after_guard(incoming: int) -> int:
 	if incoming <= 0:
 		return 0
+	var total_percent := _value(IRON_GUARD, "reduction_percent")
+	for bonus_percent in _run_guard_bonuses.values():
+		total_percent += bonus_percent
 	var limit := clampf(_limit(IRON_GUARD, "reduction_cap_percent", 40.0), 0.0, 100.0)
-	var reduction := clampf(_value(IRON_GUARD, "reduction_percent"), 0.0, limit) * 0.01
+	var reduction := clampf(total_percent, 0.0, limit) * 0.01
 	var blocked := incoming if reduction >= 1.0 else roundi(float(incoming) * reduction)
 	return maxi(1, incoming - blocked)
 
@@ -304,14 +329,14 @@ func _physics_process(delta: float) -> void:
 
 
 func _refresh_bolt() -> void:
-	if _base_weapon == null:
+	if rank_of(ARCANE_BOLT) == 0:
 		bolt = null
 		return
-	bolt = _base_weapon.duplicate() as WeaponDefinition
-	bolt.damage = maxi(1, magic_damage(_base_weapon.damage + _value(ARCANE_BOLT, "damage_bonus")))
-	var floor_interval := minf(_base_weapon.attack_interval, _limit(ARCANE_BOLT, "minimum_interval", 0.25))
+	bolt = BOLT_TEMPLATE.duplicate() as WeaponDefinition
+	bolt.damage = maxi(1, magic_damage(BOLT_TEMPLATE.damage + _value(ARCANE_BOLT, "damage_bonus")))
+	var floor_interval := minf(BOLT_TEMPLATE.attack_interval, _limit(ARCANE_BOLT, "minimum_interval", 0.25))
 	var cooldown_scale := 1.0 - _value(ARCANE_BOLT, "cooldown_percent") * 0.01
-	bolt.attack_interval = maxf(floor_interval, _base_weapon.attack_interval * cooldown_scale)
+	bolt.attack_interval = maxf(floor_interval, BOLT_TEMPLATE.attack_interval * cooldown_scale)
 
 
 func _apply_frost(enemy: Node2D) -> bool:
@@ -426,6 +451,7 @@ func _sync_effect(definition: AbilityDefinition) -> void:
 			return
 		effect.name = String(definition.id).to_pascal_case()
 		effect.configure(definition, _health, magic_damage)
+		effect.cast.connect(effect_cast.emit)
 		effect.projectile_parent = projectile_parent
 		_effects[definition.id] = effect
 		add_child(effect)

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Silhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
+
 const ARENA := preload("res://features/levels/whispering_grove/whispering_grove.tscn")
 const SLIME := preload("res://features/enemies/forest_slime.tscn")
 const GEM := preload("res://features/progression/xp_gem.tscn")
@@ -40,19 +42,19 @@ func _check_keyboard() -> void:
 	var start := _player.position
 	_key(KEY_D, true)
 	await _ticks(10)
-	var straight_speed := _player.get_real_velocity().length()
+	var straight_speed := Silhouette.real_velocity(_player, 1.0 / 60.0).length()
 	_check(_player.position.x > start.x + 12.0, "D moves the hero right")
 	_key(KEY_W, true)
 	await _ticks(5)
 	_check(
-		_player.get_real_velocity().y < -20.0
-		and is_equal_approx(_player.get_real_velocity().length(), straight_speed),
+		Silhouette.real_velocity(_player, 1.0 / 60.0).y < -20.0
+		and is_equal_approx(Silhouette.real_velocity(_player, 1.0 / 60.0).length(), straight_speed),
 		"Diagonal keyboard movement uses the same speed as straight movement"
 	)
 	_key(KEY_D, false)
 	_key(KEY_W, false)
 	await _ticks(3)
-	_check(_player.get_real_velocity().is_zero_approx(), "Releasing the keys stops movement")
+	_check(Silhouette.real_velocity(_player, 1.0 / 60.0).is_zero_approx(), "Releasing the keys stops movement")
 	start = _player.position
 	_key(KEY_LEFT, true)
 	await _ticks(8)
@@ -82,12 +84,12 @@ func _check_touch(gate: bool) -> void:
 
 	_drag(0, origin + Vector2(36, 0))
 	await _ticks(5)
-	var partial_speed := _player.get_real_velocity().length()
+	var partial_speed := Silhouette.real_velocity(_player, 1.0 / 60.0).length()
 	_drag(0, origin + Vector2(100, 0))
 	await _ticks(5)
-	var full_speed := _player.get_real_velocity().length()
+	var full_speed := Silhouette.real_velocity(_player, 1.0 / 60.0).length()
 	_check(partial_speed > 0.0 and partial_speed < full_speed, "Touch distance controls analog speed")
-	_check(_player.get_real_velocity().x > 120.0, "Dragging right steers the hero")
+	_check(Silhouette.real_velocity(_player, 1.0 / 60.0).x > 120.0, "Dragging right steers the hero")
 	await _capture("floating-stick")
 	if gate:
 		await _check_touch_release(pause_position)
@@ -102,35 +104,35 @@ func _check_touch_release(pause_position: Vector2) -> void:
 	_check(not paused, "Dragging the movement finger across Pause does not activate it")
 	_touch(0, pause_position, false)
 	await _ticks(3)
-	_check(_player.get_real_velocity().is_zero_approx(), "Releasing above the HUD ends movement")
+	_check(Silhouette.real_velocity(_player, 1.0 / 60.0).is_zero_approx(), "Releasing above the HUD ends movement")
 
 
 func _check_additional_touches(origin: Vector2, pause_position: Vector2) -> void:
 	_touch(1, origin, true)
 	_drag(1, origin + Vector2(-100, 0))
 	await _ticks(4)
-	_check(_player.get_real_velocity().x > 120.0, "A second finger cannot steer while the first owns movement")
+	_check(Silhouette.real_velocity(_player, 1.0 / 60.0).x > 120.0, "A second finger cannot steer while the first owns movement")
 	await _check_touch_release(pause_position)
 	_drag(1, origin + Vector2(-100, 0))
 	await _ticks(3)
-	_check(_player.get_real_velocity().is_zero_approx(), "A held second finger does not automatically take over")
+	_check(Silhouette.real_velocity(_player, 1.0 / 60.0).is_zero_approx(), "A held second finger does not automatically take over")
 	_touch(1, origin, false)
 
 	_touch(1, origin, true)
 	_drag(1, origin + Vector2(0, -100))
 	await _ticks(5)
-	_check(_player.get_real_velocity().y < -120.0, "A fresh touch can steer north")
+	_check(Silhouette.real_velocity(_player, 1.0 / 60.0).y < -120.0, "A fresh touch can steer north")
 	await _capture("facing-north")
 	_touch(1, origin, false, true)
 	await _ticks(3)
-	_check(_player.get_real_velocity().is_zero_approx(), "A cancelled touch releases movement")
+	_check(Silhouette.real_velocity(_player, 1.0 / 60.0).is_zero_approx(), "A cancelled touch releases movement")
 
 	_touch(1, origin, true)
 	_drag(1, origin + Vector2(-100, 0))
 	await _ticks(4)
 	_arena.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await _ticks(3)
-	_check(_player.get_real_velocity().is_zero_approx(), "Losing focus clears a held touch")
+	_check(Silhouette.real_velocity(_player, 1.0 / 60.0).is_zero_approx(), "Losing focus clears a held touch")
 	_touch(1, origin, false)
 
 

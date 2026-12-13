@@ -1,7 +1,7 @@
 extends Control
 
-const DEAD_ZONE := 10.0
-const TRAVEL_RADIUS := 64.0
+const DEAD_ZONE := 7.0
+const TRAVEL_RADIUS := 60.0
 const RING_RADIUS := 64.0
 const THUMB_RADIUS := 18.0
 const THUMB_TRAVEL := 42.0

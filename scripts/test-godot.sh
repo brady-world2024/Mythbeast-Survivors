@@ -34,6 +34,8 @@ fi
 
 printf '%s\n' 'Importing the Godot project.'
 run_godot --import
+printf '%s\n' 'Checking the source-art collision catalog.'
+run_godot --script res://scripts/generate-silhouette-masks.gd -- --check
 printf '%s\n' 'Launching the configured main scene.'
 run_godot --script res://tests/support/boot.gd
 
@@ -71,6 +73,10 @@ if (( gate_only )); then
         "$project_root/tests/smoke/persistent_progression.gd"
         "$project_root/tests/smoke/save_store.gd"
         "$project_root/tests/smoke/presentation.gd"
+        "$project_root/tests/smoke/silhouette_geometry.gd"
+        "$project_root/tests/smoke/silhouette_runtime.gd"
+        "$project_root/tests/smoke/silhouette_attacks.gd"
+        "$project_root/tests/smoke/feedback_results.gd"
     )
 else
     smoke_tests=("$project_root"/tests/smoke/*.gd)

@@ -7,6 +7,8 @@ const EnemyActor = preload("res://features/enemies/enemy_actor.gd")
 const Player = preload("res://features/player/player.gd")
 const WaveDefinition = preload("res://data/definitions/wave_definition.gd")
 const DifficultyDefinition = preload("res://data/definitions/difficulty_definition.gd")
+const Silhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
+const Geometry = preload("res://features/combat/silhouette/silhouette_geometry.gd")
 
 signal spawned(enemy: EnemyActor)
 
@@ -188,7 +190,8 @@ func _physics_process(delta: float) -> void:
 	var entry := _wave.pick_entry(_random)
 	if entry == null:
 		return
-	_spawn(entry.enemy_scene, _find_spawn_position(entry.clearance_radius))
+	if _spawn(entry.enemy_scene, _find_spawn_position(entry.clearance_radius)) == null:
+		_time_until_spawn = minf(_time_until_spawn, ELITE_RETRY_INTERVAL)
 
 
 func _spawn(scene: PackedScene, position_in_world: Vector2, elite: EliteVariantDefinition = null,
@@ -215,9 +218,26 @@ func _spawn(scene: PackedScene, position_in_world: Vector2, elite: EliteVariantD
 		enemy.grants_elite_chest = grants_elite_chest
 	enemy.configure_spawn(hp_scale, speed_scale, damage_scale)
 	_entities.add_child(enemy)
+	if _overlaps_spawn_body(enemy):
+		enemy.dismiss()
+		return null
 	_active.append(enemy)
 	spawned.emit(enemy)
 	return enemy
+
+
+func _overlaps_spawn_body(enemy: EnemyActor) -> bool:
+	var proposed := Silhouette.pose(enemy)
+	if proposed.is_empty():
+		return true
+	for actor: Node2D in get_tree().get_nodes_in_group(Silhouette.BODY_GROUP):
+		if actor == enemy:
+			continue
+		var other := Silhouette.pose(actor)
+		if not other.is_empty() and (proposed.bounds as Rect2).intersects(other.bounds) \
+				and Geometry.intersects(proposed.mask, proposed.transform, other.mask, other.transform):
+			return true
+	return false
 
 
 func _find_trial_position(clearance_radius: float, random: RandomNumberGenerator, safe_bounds: Rect2) -> Vector2:

@@ -50,3 +50,9 @@ M11 passed 1256 complete checks and 930 gate checks. Its Android 16 emulator evi
 The two existing stages now offer seeded shrine, altar, cache and spirit discoveries. Event choices reuse the shared picker and reward ledger. The 25-second elite trial shares the regular enemy and elite caps. The player casts, movement, XP and companion paths retain their existing rules with bounded run-only effects.
 
 [Baseline](M12_BASELINE_AUDIT.md) · [Event system](RANDOM_EVENT_SYSTEM.md) · [Interactions](EXPLORATION_INTERACTIONS.md) · [Executed checks](M12_TEST_REPORT.md) · [Performance](M12_PERFORMANCE_REPORT.md)
+
+## M13 Silhouette Combat and Game Feel
+
+The current sprite art determines character body and weapon contact. Both worlds use shared damage resolution, readable HP and combat indicators, and configurable native vibration. The desktop gate, complete regression, paired performance comparison, and rendered combat fixtures passed. The debug APK ran offline on an Android emulator at both tested portrait sizes. The iOS resource pack mounted in a standalone Godot process. Physical phone feel, vibration, and sustained frame timing remain open.
+
+[Baseline](M13_BASELINE_AUDIT.md) · [Collision architecture](COLLISION_ARCHITECTURE.md) · [Feedback](M13_COMBAT_FEEDBACK.md) · [Test report](M13_TEST_REPORT.md) · [Performance](M13_PERFORMANCE_REPORT.md)

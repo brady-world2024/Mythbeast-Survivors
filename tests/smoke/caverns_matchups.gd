@@ -151,7 +151,7 @@ func _test_talents() -> void:
 	var roster := Roster.new()
 	_new_world(roster.find(&"aster"))
 	var primary := _spawn(TARGETS.back(), Vector2(112, 0)) as Guardian
-	var alternate := _spawn(TARGETS[1], Vector2(100, 90)) as Actor
+	var alternate := _spawn(TARGETS[1], Vector2(-100, 90)) as Actor
 	_hero.basic_attack.set_physics_process(true)
 	await _ticks(215)
 	_check(primary.health.current == 625 and alternate.health.current == alternate.health.maximum - 5,

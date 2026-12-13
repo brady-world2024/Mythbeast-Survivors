@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Silhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
+
 const EnemyActor = preload("res://features/enemies/enemy_actor.gd")
 const Player = preload("res://features/player/player.gd")
 const PLAYER_SCENE := preload("res://features/player/player.tscn")
@@ -52,8 +54,8 @@ func _check_configs_and_chase() -> void:
 		"The three enemy scenes use their authored XP and health",
 	)
 	await _ticks(12)
-	_check(fangling.get_real_velocity().length() > slime.get_real_velocity().length()
-		and slime.get_real_velocity().length() > golem.get_real_velocity().length(),
+	_check(Silhouette.real_velocity(fangling, 1.0 / 60.0).length() > Silhouette.real_velocity(slime, 1.0 / 60.0).length()
+		and Silhouette.real_velocity(slime, 1.0 / 60.0).length() > Silhouette.real_velocity(golem, 1.0 / 60.0).length(),
 		"The Fangling, Slime, and Golem chase at distinct speeds")
 	await _capture("ordinary-enemies")
 	await _clear()

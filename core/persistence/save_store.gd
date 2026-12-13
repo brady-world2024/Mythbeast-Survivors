@@ -2,6 +2,7 @@ extends RefCounted
 ## Reads and commits validated local snapshots. One process owns the writer.
 
 const CharacterRoster = preload("res://data/character_roster.gd")
+const FeedbackPreferences = preload("res://core/persistence/feedback_preferences.gd")
 const LEGACY_SCHEMA_VERSION := 1
 const SCHEMA_VERSION := 2
 const MAX_CURRENCY := 1_000_000_000
@@ -196,6 +197,14 @@ func _normalize(raw: Dictionary) -> Dictionary:
 
 	var settings := _dictionary_or_empty(raw.get("settings"))
 	var reduced_effects: Variant = settings.get("reduced_effects", false)
+	var normalized_settings := {
+		"music_volume": _float_or(settings.get("music_volume"), 0.0, 1.0, DEFAULT_MUSIC_VOLUME),
+		"sfx_volume": _float_or(settings.get("sfx_volume"), 0.0, 1.0, DEFAULT_SFX_VOLUME),
+		"reduced_effects": reduced_effects is bool and reduced_effects,
+	}
+	var feedback := FeedbackPreferences.normalize(settings.get("feedback"))
+	if feedback != FeedbackPreferences.DEFAULTS:
+		normalized_settings["feedback"] = feedback
 	return {
 		"schema_version": SCHEMA_VERSION,
 		"profile": {
@@ -204,11 +213,7 @@ func _normalize(raw: Dictionary) -> Dictionary:
 			"best_records": _normalize_records(_dictionary_or_empty(profile.get("best_records"))),
 		},
 		"character_progress": _normalize_character_progress(_dictionary_or_empty(raw.get("character_progress"))),
-		"settings": {
-			"music_volume": _float_or(settings.get("music_volume"), 0.0, 1.0, DEFAULT_MUSIC_VOLUME),
-			"sfx_volume": _float_or(settings.get("sfx_volume"), 0.0, 1.0, DEFAULT_SFX_VOLUME),
-			"reduced_effects": reduced_effects is bool and reduced_effects,
-		},
+		"settings": normalized_settings,
 		"settlement": {"last_run_id": run_id},
 	}
 

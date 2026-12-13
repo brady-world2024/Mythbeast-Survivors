@@ -20,4 +20,6 @@ M10 reuses the original Aster illustration and adds original Bram and Lumi direc
 
 M11 adds original cave floor, crystal formation, stage preview, enemy, elite and Prismheart SVGs, plus code-drawn hazard and attack warnings. The 24-second Caverns Echo loop and two crystal cues come from the repository's synthesis script. The assets require no external images, audio samples, or fonts.
 
+M13 adds original SVG cores for Arcane Bolt, Thorn, Crystal Shard, and Spirit Blade under `assets/combat/`. The core is shared by rendering and collision. Shadows, expression overlays, glow, trails, warning fades, and impact sparks are cosmetic. Five short combat cues are synthesized by `scripts/synthesize_m6_audio.py` without external samples. [Collision art inventory](COLLISION_ARCHITECTURE.md)
+
 M12 draws the original shrine, altar, cache and spirit silhouettes in Godot and reuses approved project icons, interface styles and sound cues in the event cards. The spirit companion is drawn by the active player effect.

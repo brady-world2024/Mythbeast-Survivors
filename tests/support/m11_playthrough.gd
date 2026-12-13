@@ -10,6 +10,8 @@ const Shard := preload("res://features/combat/crystal_shard.gd")
 const Guardian := preload("res://features/bosses/prismheart_guardian.gd")
 const Timeline := preload("res://features/levels/run_timeline.gd")
 const Hazard := preload("res://features/levels/hazards/timed_hazard.gd")
+const Silhouette := preload("res://features/combat/silhouette/combat_silhouette.gd")
+const Geometry := preload("res://features/combat/silhouette/silhouette_geometry.gd")
 
 const GROVE := &"whispering_grove"
 const CAVERNS := &"crystal_caverns"
@@ -163,15 +165,20 @@ func _xp_and_upgrade() -> bool:
 
 
 func _dodge_crystal(field: Node) -> bool:
-	_aid("A placed crystal's idle timer is shortened to one physics frame. Inside the ring the hero starts near its edge. Normal input leaves the ring before the pulse.")
+	_aid("A placed crystal's idle timer is shortened to one physics frame. Normal movement carries the hero's entire silhouette out of the ring.")
 	var crystal := field.get_child(0) as Hazard
 	var bounds: Rect2 = _arena.get("_field_bounds")
 	var radius := crystal.definition.radius
 	var direction := Vector2.ZERO
-	for trial: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
-		if bounds.grow(-16.0).has_point(crystal.global_position + trial * (radius + 32.0)) and _path_clear(
-				crystal.global_position + trial * (radius - 26.0), crystal.global_position + trial * (radius + 32.0)):
+	var finish := Vector2.INF
+	for trial: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP]:
+		# A lateral dodge must clear the hood and cloak. An upward dodge only has the feet behind.
+		var clearance := 70.0 if trial.y == 0.0 else 24.0
+		var candidate := crystal.global_position + trial * (radius + clearance)
+		if bounds.grow(-16.0).has_point(candidate) and _path_clear(
+				crystal.global_position + trial * (radius - 26.0), candidate):
 			direction = trial
+			finish = candidate
 			break
 	if not _check(direction != Vector2.ZERO, "The crystal has a walkable exit"):
 		return false
@@ -188,11 +195,11 @@ func _dodge_crystal(field: Node) -> bool:
 	if not await _press("Resume"):
 		return false
 	await _snap("06-resonance-crystal-warning")
-	await _drive(direction, 19)
+	await _walk_toward(finish, 38, 4.0)
 	if not await _wait_for(func() -> bool: return crystal.state == Hazard.State.RECOVERY, 60, "Warned crystal pulses"):
 		return false
-	return _check(_hero.global_position.distance_to(crystal.global_position) > radius and _hero.health.current == before,
-		"Walking outside the warning ring avoids damage")
+	return _check(not Silhouette.circle(_hero, crystal.global_position, radius) and _hero.health.current == before,
+		"Walking the full silhouette outside the warning ring avoids damage")
 
 
 func _waves_and_chest() -> bool:
@@ -252,7 +259,7 @@ func _dodge_shard(sentinel: Ranged) -> bool:
 		return false
 	var before := _hero.health.current
 	await _snap("11-before-sentinel-warning")
-	await _drive(Vector2.DOWN, 17)
+	await _drive(Vector2.UP, 19)
 	if not await _wait_for(func() -> bool: return _active_shard(), 65, "Sentinel releases an actual projectile"):
 		return false
 	await _snap("11-sentinel-shard", 16)
@@ -290,9 +297,11 @@ func _scheduled_sentinel_elite() -> bool:
 
 
 func _fight_guardian() -> bool:
-	_aid("The clock jumps to 180 seconds. The boss introduction plays normally. Uncollected XP is removed to keep level-up menus out of the dodge checks. Boss and hero are staged in a clear area. Attacks run on their ordinary clocks.")
+	_aid("The clock jumps to 180 seconds. The boss introduction plays normally. Uncollected rewards are cleared after their drop checks to keep reward menus out of the dodges. Attacks run on their ordinary clocks.")
 	for gem in get_nodes_in_group(&"xp_gems"):
 		gem.queue_free()
+	for chest in get_nodes_in_group(&"treasure_chests"):
+		chest.queue_free()
 	_advance(180.0)
 	var hud := _arena.get_node("%HUD")
 	var intro := hud.get_node("%BossWarning") as Control
@@ -303,30 +312,38 @@ func _fight_guardian() -> bool:
 	if not _check(boss != null and _arena.get_node("World/HazardField").get_child_count() == 0, "Prismheart replaces the waves and environment strikes"):
 		return false
 	boss.global_position = Vector2(-105, 65)
-	_hero.global_position = Vector2(48, 65)
-	if not await _wait_for(func() -> bool: return boss.attack_state == Guardian.State.LANCE_WARNING, 260, "Phase 1 starts with a Crystal Lance warning"):
+	_hero.global_position = Vector2(145, 65)
+	if not await _wait_for(func() -> bool: return boss.attack_state == Guardian.State.LANCE_WARNING,
+			260, "Phase 1 starts with a Crystal Lance warning", true):
 		return false
 	_check(hud.get_node("%BossVitals").visible and hud.get_node("%BossPhase").text == "Phase 1", "The named boss bar shows Phase 1")
 	await _snap("13a-prismheart-lance")
 	var hp := _hero.health.current
-	await _drive(Vector2.DOWN, 19)
-	if not await _wait_for(func() -> bool: return boss.attack_state == Guardian.State.SHARDFALL_WARNING, 230, "Phase 1 also warns before Shardfall"):
+	await _drive(Vector2.UP, 23)
+	if not await _wait_for(func() -> bool: return boss.attack_state == Guardian.State.RECOVERY, 180,
+			"Crystal Lance completes before Shardfall"):
 		return false
 	_check(_hero.health.current == hp, "Leaving the locked Lance line avoids a hit")
+	_aid("During Lance recovery, the next dodge starts in the open central cavern. Shardfall still chooses and resolves its own markers.")
+	boss.global_position = Vector2(-155, 46)
+	_hero.global_position = Vector2(22, -12)
+	if not await _wait_for(func() -> bool: return boss.attack_state == Guardian.State.SHARDFALL_WARNING, 230, "Phase 1 also warns before Shardfall"):
+		return false
 	await _snap("13b-prismheart-shardfall")
 	var points: PackedVector2Array = boss.get("_shard_points")
-	var dodge := _shardfall_escape(points, float(boss.definition.get("shard_radius")))
+	var dodge := _shardfall_escape(points, float(boss.definition.get("shard_radius")), boss)
+	var shardfall_hp := _hero.health.current
 	if not _check(dodge.is_finite(), "Shardfall leaves a reachable clear point"):
 		return false
-	await _walk_toward(dodge, 38)
+	await _walk_toward(dodge, 44, 4.0)
 	if not await _wait_for(func() -> bool: return boss.attack_state == Guardian.State.RECOVERY, 75, "Shardfall resolves before the next attack"):
 		return false
-	_check(_hero.health.current == hp, "Walking out of the Shardfall markers avoids a hit")
+	_check(_hero.health.current == shardfall_hp, "Walking out of the Shardfall markers avoids a hit")
 	_check(boss.health.current < boss.health.maximum, "Hero auto-attacks hit the active guardian")
 	_aid("Direct damage moves the guardian just below half HP and positions both actors before Phase 2. The dodge uses ordinary movement and the final blow comes from the hero.")
 	boss.health.damage(boss.health.current - int(boss.health.maximum * 0.5) + 1)
-	boss.global_position = Vector2(-104, 34)
-	_hero.global_position = Vector2(35, 34)
+	boss.global_position = Vector2(-150, 0)
+	_hero.global_position = Vector2(110, 0)
 	if not _check(boss.phase == 2 and hud.get_node("%BossPhase").text == "Phase 2", "Half HP triggers and labels Phase 2"):
 		return false
 	if not await _wait_for(func() -> bool: return boss.attack_state == Guardian.State.RESONANCE_WARNING, 170, "Phase 2 telegraphs Resonance Burst"):
@@ -334,14 +351,17 @@ func _fight_guardian() -> bool:
 	await _snap("14a-prismheart-resonance-warning")
 	var origin: Vector2 = boss.get("_origin")
 	var angle: float = boss.get("_gap_angle")
-	var target := origin + Vector2.from_angle(angle) * origin.distance_to(_hero.global_position)
-	await _walk_toward(target, 44)
+	var target := _resonance_escape(origin, angle, boss._gap_half_angle(), boss)
+	var wave_hp := _hero.health.current
+	if not _check(target.is_finite(), "The displayed Resonance gap leaves a reachable full-body dodge"):
+		return false
+	await _walk_toward(target, 48, 3.0)
 	if not await _wait_for(func() -> bool: return boss.attack_state == Guardian.State.RESONANCE_WAVE, 90, "Resonance expands into the displayed sector"):
 		return false
 	await _snap("14b-prismheart-resonance-wave", 23)
 	if not await _wait_for(func() -> bool: return boss.attack_state == Guardian.State.RECOVERY, 130, "Resonance Burst completes"):
 		return false
-	_check(_hero.health.current == hp, "Moving into the displayed Resonance Burst gap avoids damage")
+	_check(_hero.health.current == wave_hp, "Moving into the displayed Resonance Burst gap avoids damage")
 	_aid("The guardian is lowered to 1 HP after observing both phases. A normal hero projectile delivers the finishing hit.")
 	boss.health.damage(boss.health.current - 1)
 	return await _wait_for(func() -> bool: return _timeline.phase == Timeline.Phase.VICTORY, 190, "Hero kills the guardian and triggers Caverns Victory")
@@ -421,6 +441,8 @@ func _alternate_hero(id: StringName, size: Vector2i) -> bool:
 		return false
 	if not _bind(CAVERNS, id, NORMAL):
 		return false
+	_spawner.call("clear_enemies")
+	_spawner.set("_time_until_spawn", 30.0)
 	var bounds: Rect2 = _arena.get("_field_bounds")
 	var start := _hero.global_position
 	await _drive(Vector2.RIGHT, 15)
@@ -448,6 +470,8 @@ func _bind(stage: StringName, character: StringName, difficulty: StringName) -> 
 	_spawner = _arena.get_node("%WaveSpawner")
 	var random: RandomNumberGenerator = _spawner.get("_random")
 	random.seed = 1117
+	var upgrade_random: RandomNumberGenerator = _arena.get("_upgrade_random")
+	upgrade_random.seed = 1118
 	return true
 
 
@@ -468,21 +492,52 @@ func _active_shard() -> bool:
 	return false
 
 
-func _shardfall_escape(points: PackedVector2Array, radius: float) -> Vector2:
+func _shardfall_escape(points: PackedVector2Array, radius: float, boss: Guardian) -> Vector2:
 	var bounds: Rect2 = _arena.get("_field_bounds")
-	for step: float in [67.0, 80.0, 95.0]:
-		for index in 8:
-			var candidate := _hero.global_position + Vector2.from_angle(float(index) * TAU / 8.0) * step
+	var current := Silhouette.pose(_hero)
+	for step: float in [80.0, 100.0, 122.0, 138.0]:
+		for index in 12:
+			var motion := Vector2.from_angle(float(index) * TAU / 12.0) * step
+			var candidate := _hero.global_position + motion
 			if not bounds.grow(-17.0).has_point(candidate) or not _path_clear(_hero.global_position, candidate):
 				continue
+			if _boss_blocks_dodge(current, motion, boss):
+				continue
+			var pose: Transform2D = current.transform
+			pose.origin += motion
 			var clear := true
 			for point in points:
-				if candidate.distance_to(point) < radius + 8.0:
+				if Geometry.circle(current.mask, pose, point, radius + 10.0):
 					clear = false
 					break
 			if clear:
 				return candidate
 	return Vector2.INF
+
+
+func _resonance_escape(origin: Vector2, angle: float, gap: float, boss: Guardian) -> Vector2:
+	var bounds: Rect2 = _arena.get("_field_bounds")
+	var current := Silhouette.pose(_hero)
+	for step: float in [60.0, 80.0, 100.0, 120.0, 140.0]:
+		for index in 12:
+			var motion := Vector2.from_angle(float(index) * TAU / 12.0) * step
+			var candidate := _hero.global_position + motion
+			if not bounds.grow(-17.0).has_point(candidate) or not _path_clear(_hero.global_position, candidate):
+				continue
+			if _boss_blocks_dodge(current, motion, boss):
+				continue
+			var pose: Transform2D = current.transform
+			pose.origin += motion
+			if not Geometry.ring_sector(current.mask, pose, origin, 0.0, 800.0, angle, gap - 0.12):
+				return candidate
+	return Vector2.INF
+
+
+func _boss_blocks_dodge(current: Dictionary, motion: Vector2, boss: Guardian) -> bool:
+	var target := Silhouette.pose(boss)
+	var separation: Vector2 = (current.bounds as Rect2).get_center() - (target.bounds as Rect2).get_center()
+	return not Geometry.sweep(current.mask, current.transform, motion, target.mask, target.transform,
+		false, separation.dot(motion) > 0.0).is_empty()
 
 
 func _path_clear(start: Vector2, finish: Vector2) -> bool:

@@ -107,8 +107,8 @@ func _test_inferno_barrier() -> void:
 	if not _check(_abilities.call("apply_evolution", &"inferno_barrier"), "Inferno Barrier is the authored Flame Aura and Iron Guard evolution"):
 		return
 	var nearby := _spawn_target(Vector2(65, 0))
-	var extended := _spawn_target(Vector2(121, 0))
-	var outside := _spawn_target(Vector2(142, 0))
+	var extended := _spawn_target(Vector2(147, 0))
+	var outside := _spawn_target(Vector2(177, 0))
 	_health(nearby).configure(200)
 	_abilities.call("_pulse_aura")
 	_check(_health(nearby).current == 191 and _health(extended).current == 21 and _health(outside).current == 30,

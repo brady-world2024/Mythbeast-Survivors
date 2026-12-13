@@ -56,9 +56,9 @@ func _test_intro_and_stomp() -> void:
 	_build_world(Vector2.ZERO, Vector2(92, 0))
 	_boss.start(_player)
 	await _until(Boss.State.STOMP_WARNING)
-	_player.global_position = Vector2(-140, 130)
+	_player.global_position = Vector2(-220, 130)
 	resolved = await _until(Boss.State.RECOVERY)
-	_check(resolved and _player.health.current == 100, "A player outside the marked circle avoids the stomp")
+	_check(resolved and _player.health.current == 100, "A player with the full silhouette outside the marked circle avoids the stomp")
 
 
 func _test_charge() -> void:
@@ -69,7 +69,7 @@ func _test_charge() -> void:
 	_check(warned and _player.health.current == 100, "Charge shows a locked lane before rushing")
 	await _capture("forest-charge-warning")
 	var start := _boss.global_position
-	_player.global_position = Vector2(158, 125)
+	_player.global_position = Vector2(158, 215)
 	var charging := await _until(Boss.State.CHARGING)
 	_check(charging and _boss.global_position.is_equal_approx(start),
 		"The boss remains stationary until the charge warning finishes")

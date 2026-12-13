@@ -45,46 +45,56 @@ script = ExtResource("SafeArea")
 
 [node name="Content" type="VBoxContainer" parent="SafeArea"]
 layout_mode = 2
-size_flags_horizontal = 4
-size_flags_vertical = 4
-custom_minimum_size = Vector2(412, 0)
-theme_override_constants/separation = 24
+theme_override_constants/separation = 12
 
-[node name="Card" type="PanelContainer" parent="SafeArea/Content"]
+[node name="Scroll" type="ScrollContainer" parent="SafeArea/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Center" type="CenterContainer" parent="SafeArea/Content/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="SettingsCard" type="PanelContainer" parent="SafeArea/Content/Scroll/Center"]
+unique_name_in_owner = true
 layout_mode = 2
 
-[node name="VolumeSettings" type="VBoxContainer" parent="SafeArea/Content/Card"]
+[node name="VolumeSettings" type="VBoxContainer" parent="SafeArea/Content/Scroll/Center/SettingsCard"]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 13
 
-[node name="Heading" type="Label" parent="SafeArea/Content/Card/VolumeSettings"]
+[node name="Heading" type="Label" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 horizontal_alignment = 1
 
-[node name="MusicRow" type="VBoxContainer" parent="SafeArea/Content/Card/VolumeSettings"]
+[node name="MusicRow" type="VBoxContainer" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings"]
 layout_mode = 2
 theme_override_constants/separation = 0
 
-[node name="Caption" type="HBoxContainer" parent="SafeArea/Content/Card/VolumeSettings/MusicRow"]
+[node name="Caption" type="HBoxContainer" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/MusicRow"]
 layout_mode = 2
 
-[node name="MusicLabel" type="Label" parent="SafeArea/Content/Card/VolumeSettings/MusicRow/Caption"]
+[node name="MusicLabel" type="Label" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/MusicRow/Caption"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"SectionLabel"
 autowrap_mode = 3
 
-[node name="MusicPercent" type="Label" parent="SafeArea/Content/Card/VolumeSettings/MusicRow/Caption"]
+[node name="MusicPercent" type="Label" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/MusicRow/Caption"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"CaptionLabel"
 custom_minimum_size = Vector2(54, 0)
 horizontal_alignment = 2
 
-[node name="Music" type="HSlider" parent="SafeArea/Content/Card/VolumeSettings/MusicRow"]
+[node name="Music" type="HSlider" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/MusicRow"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 56)
@@ -92,28 +102,28 @@ mouse_default_cursor_shape = 2
 max_value = 100.0
 scrollable = false
 
-[node name="SFXRow" type="VBoxContainer" parent="SafeArea/Content/Card/VolumeSettings"]
+[node name="SFXRow" type="VBoxContainer" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings"]
 layout_mode = 2
 theme_override_constants/separation = 0
 
-[node name="Caption" type="HBoxContainer" parent="SafeArea/Content/Card/VolumeSettings/SFXRow"]
+[node name="Caption" type="HBoxContainer" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/SFXRow"]
 layout_mode = 2
 
-[node name="SFXLabel" type="Label" parent="SafeArea/Content/Card/VolumeSettings/SFXRow/Caption"]
+[node name="SFXLabel" type="Label" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/SFXRow/Caption"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"SectionLabel"
 autowrap_mode = 3
 
-[node name="SFXPercent" type="Label" parent="SafeArea/Content/Card/VolumeSettings/SFXRow/Caption"]
+[node name="SFXPercent" type="Label" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/SFXRow/Caption"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"CaptionLabel"
 custom_minimum_size = Vector2(54, 0)
 horizontal_alignment = 2
 
-[node name="SFX" type="HSlider" parent="SafeArea/Content/Card/VolumeSettings/SFXRow"]
+[node name="SFX" type="HSlider" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/SFXRow"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 56)
@@ -121,18 +131,59 @@ mouse_default_cursor_shape = 2
 max_value = 100.0
 scrollable = false
 
-[node name="Comfort" type="VBoxContainer" parent="SafeArea/Content/Card/VolumeSettings"]
+[node name="Feedback" type="VBoxContainer" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings"]
 layout_mode = 2
 theme_override_constants/separation = 5
 
-[node name="ReducedEffects" type="CheckButton" parent="SafeArea/Content/Card/VolumeSettings/Comfort"]
+[node name="ShakeRow" type="VBoxContainer" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/Feedback"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="ScreenShakeLabel" type="Label" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/Feedback/ShakeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+
+[node name="ScreenShake" type="OptionButton" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/Feedback/ShakeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(136, 56)
+layout_mode = 2
+theme_type_variation = &"SecondaryButton"
+mouse_default_cursor_shape = 2
+
+[node name="Vibration" type="CheckButton" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/Feedback"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 theme_type_variation = &"SecondaryButton"
 mouse_default_cursor_shape = 2
 
-[node name="ReducedEffectsDescription" type="Label" parent="SafeArea/Content/Card/VolumeSettings/Comfort"]
+[node name="DamageNumbers" type="CheckButton" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/Feedback"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_type_variation = &"SecondaryButton"
+mouse_default_cursor_shape = 2
+
+[node name="HitFlash" type="CheckButton" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/Feedback"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_type_variation = &"SecondaryButton"
+mouse_default_cursor_shape = 2
+
+[node name="Comfort" type="VBoxContainer" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ReducedEffects" type="CheckButton" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/Comfort"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_type_variation = &"SecondaryButton"
+mouse_default_cursor_shape = 2
+
+[node name="ReducedEffectsDescription" type="Label" parent="SafeArea/Content/Scroll/Center/SettingsCard/VolumeSettings/Comfort"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"CaptionLabel"

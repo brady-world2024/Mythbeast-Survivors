@@ -115,7 +115,8 @@ func _check_rewards(gate: bool) -> void:
 func _spawn_enemy(spawn_seed: int) -> Node2D:
 	_spawner.set("spawn_seed", spawn_seed)
 	_spawner.call("start", _hero, _hero.get_parent(), Rect2(-205, -145, 410, 507))
-	for tick in range(10):
+	# Spawn validation may retry after rejecting a candidate whose visible body overlaps.
+	for tick in range(45):
 		var enemies := get_nodes_in_group(&"combat_enemies")
 		if not enemies.is_empty():
 			_spawner.call("stop")

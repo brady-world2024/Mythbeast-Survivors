@@ -34,6 +34,7 @@ const FloatingStick = preload("res://ui/components/floating_stick.gd")
 const GroveHud = preload("res://ui/hud/grove_hud.gd")
 const RunRewards = preload("res://ui/components/run_rewards.gd")
 const CombatFeedback = preload("res://features/presentation/combat_feedback.gd")
+const DamageResult = preload("res://features/combat/damage_result.gd")
 const Feedback = preload("res://features/presentation/feedback.gd")
 const XP_GEM_SCENE = preload("res://features/progression/xp_gem.tscn")
 const CHEST_SCENE = preload("res://features/progression/treasure_chest.tscn")
@@ -123,6 +124,7 @@ func music_mood() -> StringName:
 
 func _ready() -> void:
 	_feedback.camera = _camera
+	_feedback.bind_hud(_hud)
 	_treasure_rewards = TreasureRewards.new(treasure_reward_rules, _treasure_essence_capacity)
 	_spawner.difficulty = _difficulty
 	%Player.position = definition.player_start
@@ -144,7 +146,8 @@ func _ready() -> void:
 	basic_attack.projectile_parent = %Effects
 	_player.abilities.projectile_parent = %Effects
 	_player.health.changed.connect(_hud.set_health)
-	_player.health.damaged.connect(_on_actor_hit.bind(_player, true))
+	_player.health.damage_resolved.connect(_on_player_hit)
+	_player.health.healed.connect(_on_player_healed)
 	_player.health.depleted.connect(_show_game_over)
 	if not definition.hazards.is_empty():
 		_hazards = HazardField.new()
@@ -224,8 +227,12 @@ func _notification(what: int) -> void:
 		return
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED:
+			_feedback.set_backgrounded(true)
 			_set_paused(true)
+		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			_feedback.set_backgrounded(false)
 		NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_feedback.set_backgrounded(true)
 			_clear_movement()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if _state == RunState.ENDED:
@@ -246,9 +253,9 @@ func _set_paused(value: bool) -> void:
 
 
 func _set_world_paused(value: bool, focus_target: Control = null) -> void:
+	_feedback.set_suspended(value)
 	if value:
 		_clear_movement()
-		_feedback.clear_shake()
 	_pause_button.disabled = value
 	if _event_prompt != null:
 		_event_prompt.button.disabled = value
@@ -390,7 +397,7 @@ func _continue_boss_intro(delta: float) -> void:
 		return
 	_hud.show_boss(_boss.definition.display_name, _boss.health.maximum, _boss.health_bar_tint)
 	_boss.health.changed.connect(_hud.set_boss_health)
-	_boss.health.damaged.connect(_on_actor_hit.bind(_boss, false))
+	_boss.health.damage_resolved.connect(_on_boss_hit)
 	_boss.phase_changed.connect(_hud.set_boss_phase)
 	_boss.presentation_cue.connect(_on_boss_cue)
 	_boss.defeated.connect(_boss_defeated, CONNECT_ONE_SHOT)
@@ -429,6 +436,7 @@ func _boss_defeated() -> void:
 func _complete_victory() -> void:
 	if not _player.health.is_alive() or not _timeline.finish(true):
 		return
+	_feedback.request_haptic(&"boss_defeat")
 	%VictoryKills.text = _result_value(English.ENEMIES_DEFEATED, str(_timeline.enemies_defeated))
 	%VictoryLevel.text = _result_value(English.LEVEL_REACHED, str(_progression.level))
 	%VictoryTime.text = _result_value(English.SURVIVAL_TIME, _result_time())
@@ -437,16 +445,28 @@ func _complete_victory() -> void:
 
 func _track_enemy_reward(enemy: EnemyActor) -> void:
 	enemy.projectile_parent = %Effects
-	enemy.health.damaged.connect(_on_actor_hit.bind(enemy, false))
+	enemy.health.damage_resolved.connect(_on_enemy_hit.bind(enemy))
 	enemy.health.depleted.connect(_drop_xp.bind(enemy), CONNECT_ONE_SHOT)
 	if enemy.elite != null:
 		Feedback.sound(self, &"boss_phase")
 		_feedback.sparkle(enemy.global_position)
 
 
-func _on_actor_hit(amount: int, actor: Node2D, hero: bool) -> void:
-	_feedback.hit(actor, amount, hero)
-	Feedback.sound(self, &"player_hit" if hero else &"enemy_hit")
+func _on_player_hit(result: DamageResult) -> void:
+	_feedback.resolved_hit(result, _player, true, null, false, _timeline.phase == RunTimeline.Phase.BOSS_FIGHT)
+
+
+func _on_player_healed(amount: int) -> void:
+	if _state != RunState.ENDED and not _transition_requested:
+		_feedback.heal(_player, amount)
+
+
+func _on_enemy_hit(result: DamageResult, enemy: EnemyActor) -> void:
+	_feedback.resolved_hit(result, enemy, false, enemy.health, enemy.elite != null)
+
+
+func _on_boss_hit(result: DamageResult) -> void:
+	_feedback.resolved_hit(result, _boss, false)
 
 
 func _on_boss_cue(cue: StringName) -> void:
@@ -462,7 +482,11 @@ func _drop_xp(enemy: EnemyActor) -> void:
 	if enemy.elite != null and enemy.grants_elite_chest:
 		elite_defeated.emit(enemy.elite, enemy.global_position)
 	_feedback.sparkle(enemy.global_position, true)
-	Feedback.sound(self, &"enemy_death")
+	if enemy.elite != null:
+		_feedback.request_haptic(&"elite_defeat")
+		Feedback.sound(self, &"elite_death")
+	else:
+		Feedback.sound(self, &"enemy_death")
 	var reward := enemy.xp_reward()
 	if reward <= 0:
 		return

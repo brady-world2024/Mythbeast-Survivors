@@ -71,11 +71,11 @@ func _test_damage() -> void:
 	await _ticks(8)
 	_check(health.current == 92 and pulse_hits.size() == 1, "Recovery does not apply damage every frame")
 
-	player.position = crystal.position + Vector2(85.1, 0.0)
+	player.position = crystal.position + Vector2(145.0, 0.0)
 	await _advance_until(crystal, WARNING)
 	await _advance_until(crystal, RECOVERY)
 	_check(health.current == 92 and pulse_hits == [true, false],
-		"A second pulse repeats and the player just outside the 85-unit ring remains safe")
+		"A second pulse repeats and a player with the full silhouette outside the ring remains safe")
 	field.free()
 	enemy.free()
 	player.free()

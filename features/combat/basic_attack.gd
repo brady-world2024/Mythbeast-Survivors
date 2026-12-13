@@ -4,6 +4,8 @@ const Player = preload("res://features/player/player.gd")
 const Targets = preload("res://features/combat/combat_targets.gd")
 const Feedback = preload("res://features/presentation/feedback.gd")
 const WeaponDefinition = preload("res://data/definitions/weapon_definition.gd")
+const Silhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
+const Projectile = preload("res://features/combat/projectile.gd")
 
 signal bolt_cast(origin: Vector2, target: Node2D, weapon: WeaponDefinition)
 
@@ -52,7 +54,8 @@ func _launch_bolt(origin: Vector2, target: Node2D, weapon: WeaponDefinition, bon
 		set_physics_process(false)
 		push_error("Arcane Bolt needs a 2D projectile scene with a launch method.")
 		return false
-	var direction := origin.direction_to(target.global_position)
+	var muzzle := origin + Projectile.VISUAL_HEIGHT
+	var direction := muzzle.direction_to(Silhouette.aim_point(target, target.global_position + Projectile.VISUAL_HEIGHT))
 	if not bonus and projectile.has_signal(&"enemy_hit"):
 		projectile.connect(&"enemy_hit", _player.abilities.on_bolt_hit)
 	if bonus and projectile.has_method(&"set_echo_visual"):

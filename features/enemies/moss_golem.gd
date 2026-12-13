@@ -49,9 +49,9 @@ func _resolve_slam() -> void:
 	_stage = AttackStage.RECOVER
 	_stage_remaining = definition.attack_recovery
 	_impact_remaining = IMPACT_SECONDS
-	var radius := definition.slam_radius
-	if global_position.distance_squared_to(target.global_position) <= radius * radius:
-		damage_player()
+	var contact := BodySilhouette.circle_contact(target, global_position, definition.slam_radius)
+	if contact.is_finite():
+		_apply_player_hit(contact, &"heavy_melee")
 
 
 func _animate(delta: float) -> void:

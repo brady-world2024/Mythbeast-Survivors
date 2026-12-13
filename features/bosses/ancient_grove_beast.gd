@@ -4,6 +4,7 @@ extends "res://features/bosses/boss_actor.gd"
 enum State { DORMANT, CHASE, STOMP_WARNING, CHARGE_WARNING, CHARGING, RECOVERY, TRANSFORM, DEFEATED }
 
 const Comfort = preload("res://features/presentation/comfort.gd")
+const AreaCollision = preload("res://features/combat/silhouette/combat_silhouette.gd")
 
 const IMPACT_DURATION := 0.38
 const INTRO_REVEAL_SECONDS := 0.7
@@ -14,6 +15,9 @@ const PHASE_TINT := Color("#ffe1a0")
 const FROST_TINT := Color("#b4e7fa")
 const FACE_GLOW := Color("#fffac8")
 const LEAF_GLOW := Color("#dbe9aa")
+const CHARGE_OFFSET := Vector2(0.0, -7.0)
+const CHARGE_SCALE := Vector2(1.1, 0.92)
+const CHARGE_TILT := 0.15
 
 var attack_state := State.DORMANT
 
@@ -30,6 +34,7 @@ var _hit_flash: Tween
 
 
 func _begin_combat() -> void:
+	_body_clock = 0.0
 	_body.self_modulate.a = 1.0
 	_change_state(State.CHASE, definition.first_attack_delay)
 
@@ -41,9 +46,11 @@ func _step_combat(delta: float) -> void:
 	_contact_cooldown = move_toward(_contact_cooldown, 0.0, delta)
 
 	_state_time = move_toward(_state_time, 0.0, delta)
+	_body_clock += delta
+	_update_pose()
 	match attack_state:
 		State.CHASE:
-			_chase()
+			_chase(delta)
 		State.STOMP_WARNING:
 			queue_redraw()
 			if _state_time == 0.0:
@@ -62,21 +69,22 @@ func _step_combat(delta: float) -> void:
 				_resume_chase()
 
 
-func _chase() -> void:
+func _chase(delta: float) -> void:
 	var offset := _target.global_position - global_position
 	if _state_time == 0.0:
 		_choose_attack(offset)
 		return
-	if absf(offset.x) > 4.0:
+	if absf(offset.x) > 4.0 and _body.flip_h != (offset.x < 0.0):
+		var previous := AreaCollision.capture_pose(_body)
 		_body.flip_h = offset.x < 0.0
+		AreaCollision.retain_clear_pose(self, _body, previous)
 	velocity = offset.normalized() * effective_move_speed()
-	move_and_slide()
+	var collision := AreaCollision.move_actor(self, delta)
 	if definition.contact_damage > 0 and _contact_cooldown == 0.0:
-		for index in get_slide_collision_count():
-			if get_slide_collision(index).get_collider() == _target:
-				_contact_cooldown = definition.contact_interval
-				_damage_target(definition.contact_damage)
-				break
+		var contact := collision if collision.get("actor") == _target else AreaCollision.overlap(self, _target, true)
+		if not contact.is_empty():
+			_contact_cooldown = definition.contact_interval
+			_damage_target(definition.contact_damage, _impact_context(contact, offset.normalized()))
 
 
 func _choose_attack(offset: Vector2) -> void:
@@ -114,20 +122,33 @@ func _resolve_stomp() -> void:
 	_impact_time = IMPACT_DURATION
 	_change_state(State.RECOVERY, definition.recovery_duration)
 	presentation_cue.emit(&"boss_stomp")
-	var radius := definition.stomp_radius
-	if global_position.distance_squared_to(_target.global_position) <= radius * radius:
-		_damage_target(definition.stomp_damage)
+	var point := AreaCollision.circle_contact(_target, global_position, definition.stomp_radius)
+	if point.is_finite():
+		_damage_target(definition.stomp_damage, _impact_context({"position": point},
+			global_position.direction_to(_target.global_position)))
 
 
 func _advance_charge(delta: float) -> void:
 	var distance := minf(_charge_left, definition.charge_speed * _slow.multiplier * delta)
 	velocity = _charge_direction * definition.charge_speed * _slow.multiplier
-	var collision := move_and_collide(_charge_direction * distance)
-	_charge_left -= distance
-	if collision != null or _charge_left <= 0.01:
+	var contact := AreaCollision.overlap(self, _target, true)
+	if not contact.is_empty():
 		_change_state(State.RECOVERY, definition.recovery_duration)
-		if collision != null and collision.get_collider() == _target:
-			_damage_target(definition.charge_damage)
+		_damage_target(definition.charge_damage, _impact_context(contact, _charge_direction))
+		return
+	var collision := AreaCollision.move_actor(self, delta, _charge_direction * distance, false)
+	_charge_left -= distance
+	if collision.get("actor") != null or bool(collision.get("wall", false)) or _charge_left <= 0.01:
+		_change_state(State.RECOVERY, definition.recovery_duration)
+		if collision.get("actor") == _target:
+			_damage_target(definition.charge_damage, _impact_context(collision, _charge_direction))
+
+
+func _impact_context(hit: Dictionary, direction: Vector2) -> Dictionary:
+	var context := {"source": self, "category": &"boss_impact", "direction": direction, "contact_confirmed": true}
+	if hit.has("position"):
+		context["position"] = hit["position"]
+	return context
 
 
 func _resume_chase() -> void:
@@ -141,6 +162,7 @@ func _change_state(next: State, time: float = 0.0) -> void:
 	attack_state = next
 	_state_time = time
 	velocity = Vector2.ZERO
+	_update_pose()
 	queue_redraw()
 
 
@@ -155,6 +177,8 @@ func _begin_phase_two() -> void:
 
 
 func _on_damaged(_amount: int) -> void:
+	if not Comfort.hit_flash:
+		return
 	if _hit_flash != null:
 		_hit_flash.kill()
 	_body.self_modulate = Color(1.16, 1.07, 1.04) if Comfort.reduced_effects else Color(1.45, 1.21, 1.12)
@@ -186,9 +210,15 @@ func _update_body_tint() -> void:
 
 
 func _process(delta: float) -> void:
-	if attack_state == State.DORMANT and _body_clock < INTRO_REVEAL_SECONDS and not Comfort.reduced_effects:
-		queue_redraw()
+	if attack_state != State.DORMANT:
+		return
 	_body_clock += delta
+	_update_pose()
+	queue_redraw()
+
+
+func _update_pose() -> void:
+	var previous := AreaCollision.capture_pose(_body)
 	var stride := sin(_body_clock * 4.4)
 	var moving := not velocity.is_zero_approx()
 	var bounce := absf(stride) * (6.0 if moving else 2.2)
@@ -210,15 +240,17 @@ func _process(delta: float) -> void:
 			_body.rotation = -_charge_direction.x * windup * 0.09
 			_body.scale = Vector2.ONE.lerp(Vector2(1.12, 0.83), windup)
 		State.CHARGING:
-			_body.position.y = -7.0
-			_body.rotation = _charge_direction.x * 0.15
-			_body.scale = Vector2(1.1, 0.92)
+			_body.position = CHARGE_OFFSET
+			_body.rotation = _charge_direction.x * CHARGE_TILT
+			_body.scale = CHARGE_SCALE
 		State.RECOVERY:
 			var settle := _state_time / definition.recovery_duration
 			_body.position.y = 4.0 * settle
 			_body.scale = Vector2.ONE.lerp(Vector2(1.08, 0.91), settle)
 		State.TRANSFORM:
-			_body.position.y = -4.0 if Comfort.reduced_effects else -10.0 - absf(stride) * 4.0
+			_body.position.y = -10.0 - absf(stride) * 4.0
+	if _combat_active and attack_state != State.CHARGING:
+		AreaCollision.retain_clear_pose(self, _body, previous)
 
 
 func _draw() -> void:
@@ -306,17 +338,18 @@ func _draw_stomp_warning() -> void:
 
 
 func _draw_charge_warning() -> void:
-	var radius := _footprint.radius
 	var forward := _charge_direction
 	var perpendicular := forward.orthogonal()
-	var side := perpendicular * radius
 	var far := forward * _charge_warning_length
-	draw_colored_polygon(PackedVector2Array([side, -side, far - side, far + side]), Color(CHARGE_TINT, 0.29))
-	for edge: Vector2 in [side, -side]:
-		draw_line(edge, far + edge, WARNING_OUTLINE, 6.0, true)
-		draw_line(edge, far + edge, CHARGE_TINT, 3.0, true)
-	draw_arc(far, radius, forward.angle() - PI / 2.0, forward.angle() + PI / 2.0, 22, CHARGE_TINT, 4.0, true)
 	var alpha := lerpf(0.48, 1.0, 1.0 - _state_time / definition.charge_windup)
+	# Show the active body pose along the route. The center guide is directional only.
+	var flip := Vector2(-1.0, 1.0) if _body.flip_h else Vector2.ONE
+	for step in [0.25, 0.5, 0.75, 1.0]:
+		draw_set_transform(far * step + CHARGE_OFFSET, forward.x * CHARGE_TILT, CHARGE_SCALE * flip)
+		draw_texture_rect(_body.texture, _body.get_rect(), false, Color(CHARGE_TINT, alpha * 0.32))
+	draw_set_transform(Vector2.ZERO)
+	draw_line(Vector2.ZERO, far, WARNING_OUTLINE, 5.0, true)
+	draw_line(Vector2.ZERO, far, CHARGE_TINT, 2.5, true)
 	for index in range(1, 7):
 		var middle := forward * (_charge_warning_length * index / 7.0)
 		var tip := middle + forward * 11.0

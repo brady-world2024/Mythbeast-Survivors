@@ -146,6 +146,9 @@ func _check_hard_enemy(player: Node) -> void:
 	var speed := float(enemy.call("effective_move_speed"))
 	_check(hp == 38 and is_equal_approx(speed, 84.0), "The Hard Slime receives health and speed modifiers once")
 	var hero_hp := int(player.get_node("Health").get("current"))
+	_check(not bool(enemy.call("damage_player")) and int(player.get_node("Health").get("current")) == hero_hp,
+		"Hard damage still respects genuine silhouette contact")
+	(enemy as Node2D).global_position = (player as Node2D).global_position + Vector2(30, 0)
 	enemy.call("damage_player")
 	_check(int(player.get_node("Health").get("current")) == hero_hp - 9, "Hard enemy damage uses the authored multiplier")
 

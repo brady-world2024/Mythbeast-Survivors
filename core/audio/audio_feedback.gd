@@ -18,8 +18,13 @@ const CUE_PROFILES := {
 	&"bolt_fire": Vector2i(1, 110),
 	&"bolt_impact": Vector2i(1, 90),
 	&"player_hit": Vector2i(3, 180),
+	&"player_heavy_hit": Vector2i(4, 180),
 	&"enemy_hit": Vector2i(0, 120),
 	&"enemy_death": Vector2i(1, 160),
+	&"melee_hit": Vector2i(1, 120),
+	&"heavy_magic_hit": Vector2i(2, 150),
+	&"elite_death": Vector2i(4, 350),
+	&"heal": Vector2i(3, 260),
 	&"xp_pickup": Vector2i(1, 115),
 	&"level_up": Vector2i(4, 220),
 	&"upgrade_pick": Vector2i(3, 220),
@@ -37,6 +42,7 @@ const CUE_PROFILES := {
 	&"game_over": Vector2i(6, 700),
 	&"purchase": Vector2i(3, 240),
 }
+const VARY_PITCH := [&"bolt_fire", &"bolt_impact", &"enemy_hit", &"melee_hit", &"heavy_magic_hit", &"enemy_death"]
 
 var _music: AudioStreamPlayer
 var _enabled := false
@@ -50,6 +56,7 @@ var _last_played: Dictionary[StringName, int] = {}
 var _mood: StringName
 var _requested_mood: StringName
 var _transition: Tween
+var _pitch_index := 0
 
 
 func configure(player: AudioStreamPlayer, enabled: bool) -> void:
@@ -121,6 +128,10 @@ func play_cue(cue: StringName) -> bool:
 	var voice := _voices[slot]
 	voice.stop()
 	voice.stream = _cues[cue]
+	voice.pitch_scale = 1.0
+	if cue in VARY_PITCH:
+		_pitch_index = (_pitch_index + 3) % 7
+		voice.pitch_scale += float(_pitch_index - 3) * 0.012
 	voice.play()
 	_voice_keys[slot] = cue
 	_last_played[cue] = now

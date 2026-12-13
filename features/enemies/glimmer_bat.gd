@@ -10,16 +10,16 @@ func _step_ai(delta: float) -> void:
 	super._step_ai(delta)
 
 
-func chase(offset: Vector2, stop_distance: float) -> void:
+func chase(offset: Vector2, stop_distance: float) -> Dictionary:
 	var angle := sin(_glide) * 0.23
-	super.chase(offset.rotated(angle), stop_distance)
+	return super.chase(offset.rotated(angle), stop_distance)
 
 
 func _animate(delta: float) -> void:
 	var flap_speed := 8.5 if _stage == AttackStage.WIND_UP else 12.0
 	_hover = fposmod(_hover + delta * flap_speed, TAU)
 	var flap := sin(_hover)
-	_body.position.y = -9.5 - flap * (2.0 if Comfort.reduced_effects else 4.0)
+	_body.position.y = -9.5 - flap * 4.0
 	_body.scale = Vector2(1.0 + flap * 0.065, 1.0 - flap * 0.08)
 	_body.rotation = flap * 0.04
 	if _stage == AttackStage.WIND_UP:

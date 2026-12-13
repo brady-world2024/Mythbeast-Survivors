@@ -6,8 +6,10 @@ enum State { DORMANT, APPROACH, LANCE_WARNING, LANCE_FLIGHT, SHARDFALL_WARNING,
 
 const PrismheartDefinition = preload("res://data/definitions/prismheart_definition.gd")
 const Projectile = preload("res://features/combat/projectile.gd")
+const CrystalShard = preload("res://features/combat/crystal_shard.gd")
 const WeaponDefinition = preload("res://data/definitions/weapon_definition.gd")
 const Comfort = preload("res://features/presentation/comfort.gd")
+const AreaCollision = preload("res://features/combat/silhouette/combat_silhouette.gd")
 
 const PHASE_ONE := [State.LANCE_WARNING, State.SHARDFALL_WARNING]
 const PHASE_TWO := [State.RESONANCE_WARNING, State.LANCE_WARNING, State.SHARDFALL_WARNING]
@@ -23,6 +25,7 @@ const FROST_TINT := Color("#b4e7fa")
 const SHARD_IMPACT_TIME := 0.28
 const WAVE_START := 34.0
 const WALK_FOOTPRINT := 16.0
+const LANCE_ART := preload("res://assets/combat/shard_core.svg")
 
 @onready var _config := definition as PrismheartDefinition
 
@@ -62,6 +65,7 @@ func configure_arena(bounds: Rect2) -> void:
 
 
 func _begin_combat() -> void:
+	_clock = 0.0
 	_body.self_modulate.a = 1.0
 	_change_state(State.APPROACH, definition.first_attack_delay)
 
@@ -71,13 +75,15 @@ func _step_combat(delta: float) -> void:
 		_impact_left = move_toward(_impact_left, 0.0, delta)
 		queue_redraw()
 	_remaining = move_toward(_remaining, 0.0, delta)
+	_clock += delta
+	_update_pose()
 	match attack_state:
 		State.APPROACH:
 			if _remaining == 0.0:
 				_choose_attack()
 			else:
 				velocity = global_position.direction_to(_target.global_position) * effective_move_speed()
-				move_and_slide()
+				AreaCollision.move_actor(self, delta)
 		State.LANCE_WARNING:
 			if _remaining == 0.0:
 				_launch_lance()
@@ -129,9 +135,10 @@ func _prepare_lance() -> bool:
 	if _lance_direction.is_zero_approx() or _config.lance_projectile == null:
 		return false
 	_origin = global_position + _lance_direction * spawn_radius * 0.66
-	if not _ground_clear(_origin, _config.lance_radius):
+	var core_start := _origin + CrystalShard.DRAW_HEIGHT
+	if not _ground_clear(core_start, _config.lance_radius):
 		return false
-	var limit := _terrain_limit(_origin, _lance_direction, _config.lance_range, _config.lance_radius)
+	var limit := _terrain_limit(core_start, _lance_direction, _config.lance_range, _config.lance_radius)
 	_lance_distance = limit
 	if _lance_distance <= _config.lance_radius:
 		return false
@@ -196,20 +203,23 @@ func _resolve_shardfall() -> void:
 	_change_state(State.RECOVERY, definition.recovery_duration)
 	presentation_cue.emit(&"boss_stomp")
 	for point in _shard_points:
-		if point.distance_squared_to(_target.global_position) <= _config.shard_radius * _config.shard_radius:
-			_damage_target(_config.shard_damage)
+		var contact := AreaCollision.circle_contact(_target, point, _config.shard_radius)
+		if contact.is_finite():
+			_damage_target(_config.shard_damage, _area_context(point, contact))
 			break
 
 
 func _prepare_resonance() -> void:
 	_origin = global_position
-	var offset := _target.global_position - _origin
+	var body_center := AreaCollision.bounds(_target).get_center()
+	var center_offset := body_center - _target.global_position
+	var offset := body_center - _origin
 	_gap_angle = offset.angle()
 	var angle_step := _gap_half_angle() + 0.17
 	# Find a nearby walkable sector. A corner can make one side of the ring inaccessible.
 	for side: float in [1.0, -1.0]:
 		var trial := offset.angle() + angle_step * side
-		var target := _origin + Vector2.from_angle(trial) * maxf(offset.length(), spawn_radius + WALK_FOOTPRINT + 10.0)
+		var target := _origin + Vector2.from_angle(trial) * maxf(offset.length(), 135.0) - center_offset
 		if not _ground_clear(target, WALK_FOOTPRINT):
 			continue
 		var step := target - _target.global_position
@@ -222,19 +232,24 @@ func _prepare_resonance() -> void:
 func _advance_wave(delta: float) -> void:
 	var prior := _wave_radius
 	_wave_radius = minf(_config.burst_radius, _wave_radius + _config.burst_speed * delta)
-	var offset := _target.global_position - _origin
-	var distance := offset.length()
-	var in_gap := absf(angle_difference(offset.angle(), _gap_angle)) <= _gap_half_angle()
 	var band := _config.burst_width * 0.5
-	if not _wave_hit and not in_gap and distance >= prior - band and distance <= _wave_radius + band:
-		_wave_hit = true
-		_damage_target(_config.burst_damage)
+	if not _wave_hit:
+		var contact := AreaCollision.ring_contact(_target, _origin, maxf(0.0, prior - band),
+			_wave_radius + band, _gap_angle, _gap_half_angle())
+		if contact.is_finite():
+			_wave_hit = true
+			_damage_target(_config.burst_damage, _area_context(_origin, contact))
 	if _wave_radius >= _config.burst_radius and attack_state == State.RESONANCE_WAVE:
 		_change_state(State.RECOVERY, definition.recovery_duration)
 
 
 func _gap_half_angle() -> float:
 	return deg_to_rad(_config.burst_gap_degrees) * 0.5
+
+
+func _area_context(origin: Vector2, contact: Vector2) -> Dictionary:
+	return {"source": self, "category": &"boss_impact", "direction": origin.direction_to(_target.global_position),
+		"contact_confirmed": true, "position": contact}
 
 
 func _ground_clear(point: Vector2, radius: float) -> bool:
@@ -267,6 +282,7 @@ func _change_state(next: State, duration: float = 0.0) -> void:
 	attack_state = next
 	_remaining = duration
 	velocity = Vector2.ZERO
+	_update_pose()
 	queue_redraw()
 
 
@@ -289,6 +305,8 @@ func _begin_phase_two() -> void:
 
 
 func _on_damaged(_amount: int) -> void:
+	if not Comfort.hit_flash:
+		return
 	if _hit_flash != null:
 		_hit_flash.kill()
 	_body.self_modulate = Color("#f7d0ff") if Comfort.reduced_effects else Color(1.25, 0.86, 1.2)
@@ -319,14 +337,23 @@ func _update_body_tint() -> void:
 
 
 func _process(delta: float) -> void:
+	if attack_state != State.DORMANT:
+		return
 	_clock += delta
+	_update_pose()
+
+
+func _update_pose() -> void:
+	var previous := AreaCollision.capture_pose(_body)
 	var step := sin(_clock * 4.0)
 	var bounce := absf(step) * (4.4 if not velocity.is_zero_approx() else 1.8)
-	_body.position.y = 0.0 if Comfort.reduced_effects else -bounce
+	_body.position.y = -bounce
 	if attack_state == State.DORMANT:
 		var arrive := clampf(_clock * 1.65, 0.0, 1.0)
 		_body.self_modulate.a = lerpf(0.63, 1.0, arrive)
-	_body.scale = Vector2.ONE if Comfort.reduced_effects else Vector2(1.0, 1.0 + step * 0.018)
+	_body.scale = Vector2(1.0, 1.0 + step * 0.018)
+	if _combat_active:
+		AreaCollision.retain_clear_pose(self, _body, previous)
 
 
 func _draw() -> void:
@@ -357,23 +384,28 @@ func _draw() -> void:
 
 
 func _draw_lance_lane() -> void:
-	var start := to_local(_origin)
+	var start := to_local(_origin + CrystalShard.DRAW_HEIGHT)
 	var finish := start + _lance_direction * _lance_distance
-	var radius := _config.lance_radius
-	var side := _lance_direction.orthogonal() * radius
-	draw_line(start, finish, Color(LANCE_TINT, 0.34), radius * 2.0, true)
-	for shift: Vector2 in [side, -side]:
-		draw_line(start + shift, finish + shift, EDGE, 5.0, true)
-		draw_line(start + shift, finish + shift, LANCE_TINT, 2.5, true)
-	draw_arc(finish, radius, _lance_direction.angle() - PI / 2.0,
-		_lance_direction.angle() + PI / 2.0, 18, LANCE_TINT, 3.0, true)
+	var mask := AreaCollision.texture_mask(LANCE_ART)
+	var center := LANCE_ART.get_size() * 0.5
+	draw_set_transform(start, _lance_direction.angle())
+	for cell in mask.rectangles:
+		var lane := Rect2(cell.position - center, cell.size + Vector2(_lance_distance, 0.0))
+		draw_rect(lane, Color(LANCE_TINT, 0.38))
+	for edge_y in [mask.bounds.position.y - center.y, mask.bounds.end.y - center.y]:
+		var side := Vector2(0.0, edge_y)
+		draw_line(side, side + Vector2(_lance_distance, 0.0), EDGE, 3.5, true)
+		draw_line(side, side + Vector2(_lance_distance, 0.0), LANCE_TINT, 1.5, true)
+	draw_texture(LANCE_ART, Vector2(_lance_distance, 0.0) - center, Color(LANCE_TINT, 0.8))
+	draw_set_transform(Vector2.ZERO)
 	var fill := 1.0 - _remaining / _config.lance_windup
 	draw_line(start, start.lerp(finish, fill), BRIGHT, 2.4, true)
+	var chevron := _lance_direction.orthogonal() * 4.0
 	for index in range(1, 5):
 		var tip := start.lerp(finish, index / 5.0)
 		var rear := tip - _lance_direction * 8.0
-		draw_line(rear + side * 0.55, tip, BRIGHT, 2.0, true)
-		draw_line(rear - side * 0.55, tip, BRIGHT, 2.0, true)
+		draw_line(rear + chevron, tip, BRIGHT, 2.0, true)
+		draw_line(rear - chevron, tip, BRIGHT, 2.0, true)
 
 
 func _draw_shards(progress: float, impact: bool) -> void:

@@ -3,11 +3,19 @@ extends Control
 const English = preload("res://data/localization/english.gd")
 
 const XP_FILL_DURATION := 0.14
+const HEALTH_TRAIL_DELAY := 0.10
+const HEALTH_TRAIL_DURATION := 0.27
+const LOW_HEALTH_ENTER := 0.25
+const LOW_HEALTH_CLEAR := 0.32
 
 @onready var _xp_bar: ProgressBar = %XP
 
 var _xp_tween: Tween
-var _boss_tween: Tween
+var _health_tween: Tween
+var _normal_health_style: StyleBox
+var _low_health_style: StyleBoxFlat
+var _health_seen := false
+var _low_health := false
 var _displayed_level := 0
 
 
@@ -15,6 +23,10 @@ func _ready() -> void:
 	%PauseButton.text = tr(English.PAUSE)
 	%MoveHint.text = tr(English.TOUCH_MOVE_HINT if OS.has_feature("mobile") else English.KEYBOARD_MOVE_HINT)
 	%BossWarningTitle.text = tr(English.BOSS_INCOMING)
+	_normal_health_style = %Health.get_theme_stylebox(&"fill")
+	_low_health_style = _normal_health_style.duplicate() as StyleBoxFlat
+	if _low_health_style != null:
+		_low_health_style.bg_color = Color("#b54e5c")
 
 
 func set_level_name(display_name: String) -> void:
@@ -54,10 +66,7 @@ func show_boss(display_name: String, maximum: int, tint: Color = Color.TRANSPARE
 
 func set_boss_health(current: int, maximum: int) -> void:
 	%BossHealthValue.text = tr(English.HEALTH_FRACTION) % [current, maximum]
-	if _boss_tween != null:
-		_boss_tween.kill()
-	_boss_tween = create_tween()
-	_boss_tween.tween_property(%BossHealth, "value", float(current), XP_FILL_DURATION)
+	%BossHealth.value = current
 
 
 func set_boss_phase(phase: int) -> void:
@@ -73,9 +82,30 @@ static func format_time(seconds: int) -> String:
 
 
 func set_health(current: int, maximum: int) -> void:
-	%Health.max_value = maximum
-	%Health.value = current
-	%HealthCaption.text = _metric(English.HEALTH, tr(English.HEALTH_FRACTION) % [current, maximum])
+	var health: ProgressBar = %Health
+	var trail: ProgressBar = %HealthTrail
+	var previous := health.value
+	var fell := _health_seen and health.max_value == maximum and current < previous
+	_health_seen = true
+	health.max_value = maximum
+	health.value = current
+	trail.max_value = maximum
+	if _health_tween != null:
+		_health_tween.kill()
+	if fell:
+		trail.value = maxf(previous, trail.value)
+		_health_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_health_tween.tween_property(trail, "value", float(current), HEALTH_TRAIL_DURATION).set_delay(HEALTH_TRAIL_DELAY)
+	else:
+		trail.value = current
+	var ratio := float(current) / float(maxi(1, maximum))
+	var low := current > 0 and ratio <= (LOW_HEALTH_CLEAR if _low_health else LOW_HEALTH_ENTER)
+	if low != _low_health:
+		_low_health = low
+		if _low_health_style != null:
+			health.add_theme_stylebox_override(&"fill", _low_health_style if low else _normal_health_style)
+	var label := English.LOW_HEALTH if _low_health else English.HEALTH
+	%HealthCaption.text = _metric(label, tr(English.HEALTH_FRACTION) % [current, maximum])
 
 
 func set_progress(current_xp: int, required_xp: int, level: int) -> void:

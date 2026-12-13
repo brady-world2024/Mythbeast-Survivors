@@ -62,7 +62,7 @@ func _check_bat() -> void:
 	await _frames(10)
 	_check(bat.get("_stage") == 1 and bat.position.is_equal_approx(Vector2.ZERO) and hero.health.current == 100,
 		"Bat has a stationary warning before its swoop")
-	hero.position = Vector2(105, 90)
+	hero.position = Vector2(105, 170)
 	await _frames(49)
 	_check(hero.health.current == 100 and absf(bat.position.y) < 12.0,
 		"Stepping off the original warning avoids the committed swoop")

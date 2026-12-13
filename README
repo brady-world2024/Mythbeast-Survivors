@@ -11,7 +11,8 @@ Getting started
   Press F5, select Play, choose Aster, and start Whispering Grove on Normal.
 
   The main menu opens Permanent Upgrades, Settings, and Credits. Settings
-  saves music, sound effects, and Reduced Effects on this device. Move
+  saves music, sound effects, vibration, screen shake, damage numbers,
+  hit flash, and Reduced Effects on this device. Move
   with WASD or the arrow keys on desktop. On a touchscreen, press and
   drag below the HUD. Release to stop. Use Pause or Esc to pause.
 
@@ -29,8 +30,10 @@ Whispering Grove
   stomp or the charge lane before the warning resolves. Play Again starts a
   fresh run after victory, and Try Again restarts after defeat.
 
-  Enemy silhouettes, color-coded ability effects, and short damage numbers
-  help you read the fight. The Grove and its boss have separate music.
+  Visible body silhouettes and damaging projectile cores determine combat
+  contact. Shadows and trails are visual effects. Health trails, damage
+  and healing numbers, and mobile vibration make confirmed hits easier
+  to read. The Grove and its boss have separate music.
   Reduced Effects limits extra particles, damage accents, and camera motion
   while keeping attack warnings and ability areas visible.
 
@@ -109,7 +112,7 @@ Development checks
   evolutions, elite schedules, treasure settlement, and guardian matchups. Both isolate test profiles
   from the player's save.
   Add critical regressions to the gate when related behavior changes. See
-  docs/M12_TEST_REPORT.md for current verification and native evidence,
+  docs/M13_TEST_REPORT.md for current verification and native evidence,
   docs/WORLD_EXPANSION_GUIDE.md to add a stage, and docs/CHARACTER_SYSTEM.md
   to extend the roster.
 

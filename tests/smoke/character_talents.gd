@@ -102,8 +102,9 @@ func _rooted_courage() -> void:
 func _companion_bond() -> void:
 	if not _build_hero(&"lumi", 1.2):
 		return
-	var primary := _target_at(Vector2(145, 0))
-	var near_companion := _target_at(Vector2(120, -101))
+	# At this distance only the central visible thorn intersects; the companion's nearest target stays separate.
+	var primary := _target_at(Vector2(204, 0))
+	var near_companion := _target_at(Vector2(164, -151))
 	var away := _target_at(Vector2(-230, -39))
 	var companion := _hero.abilities.get_node_or_null("HealingSprite")
 	_check(_hero.health.maximum == 90 and is_equal_approx(_hero.effective_move_speed(), 199.5),

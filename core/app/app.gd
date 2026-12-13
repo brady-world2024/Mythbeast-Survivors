@@ -35,7 +35,7 @@ var _quitting := false
 
 func _ready() -> void:
 	service = ProgressionService.new(save_path)
-	_restore_saved_audio()
+	_restore_saved_settings()
 	_audio_feedback.configure(_music, _audio_enabled)
 	_show_screen(Screen.MENU)
 
@@ -191,7 +191,7 @@ func _refresh_character_screen(status: StringName) -> void:
 func _replace_screen(next: Node, destination: Screen) -> void:
 	var settings_saved := _flush_settings()
 	if not settings_saved:
-		_restore_saved_audio()
+		_restore_saved_settings()
 	get_tree().paused = false
 	if is_instance_valid(_screen):
 		_host.remove_child(_screen)
@@ -216,9 +216,9 @@ func _flush_settings() -> bool:
 	return true
 
 
-func _restore_saved_audio() -> void:
+func _restore_saved_settings() -> void:
 	var settings := service.audio_settings()
-	Comfort.reduced_effects = bool(settings.get("reduced_effects", false))
+	Comfort.apply(settings)
 	_apply_sound(&"Music", float(settings["music_volume"]))
 	_apply_sound(&"SFX", float(settings["sfx_volume"]))
 

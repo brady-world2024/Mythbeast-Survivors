@@ -48,17 +48,20 @@ func _follow_target() -> void:
 		and distance_squared <= definition.attack_trigger_range * definition.attack_trigger_range
 	):
 		_aim = offset.normalized()
-		_body.flip_h = _aim.x < 0.0
+		_face(_aim.x * 10.0)
 		velocity = Vector2.ZERO
 		_lunge_cooldown = definition.lunge_interval
 		_stage = AttackStage.WIND_UP
 		_stage_remaining = _attack_warning()
 		queue_redraw()
 		return
-	chase(offset, definition.contact_range)
-	if _contact_cooldown == 0.0 and global_position.distance_squared_to(target.global_position) <= definition.contact_range * definition.contact_range:
+	var movement := chase(offset, 0.0)
+	if _contact_cooldown == 0.0:
+		var contact := contact_with_player(movement)
+		if contact.is_empty():
+			return
 		_contact_cooldown = definition.contact_interval
-		damage_player()
+		_apply_player_hit(contact.position, &"melee")
 
 
 func _attack_warning() -> float:
@@ -69,12 +72,12 @@ func _lunge(delta: float) -> void:
 	var step := minf(delta, _stage_remaining)
 	_stage_remaining -= step
 	velocity = _aim * definition.lunge_speed
-	var hit := move_and_collide(velocity * step)
-	if hit == null and _stage_remaining > 0.0:
+	var hit := BodySilhouette.move_actor(self, delta, velocity * step, false)
+	if not hit.has("actor") and _stage_remaining > 0.0:
 		return
-	if hit != null and hit.get_collider() == target and _contact_cooldown == 0.0:
+	if hit.get("actor") == target and _contact_cooldown == 0.0:
 		_contact_cooldown = definition.contact_interval
-		damage_player()
+		_apply_player_hit(hit.position, &"heavy_melee")
 	velocity = Vector2.ZERO
 	_stage = AttackStage.RECOVER
 	_stage_remaining = definition.attack_recovery

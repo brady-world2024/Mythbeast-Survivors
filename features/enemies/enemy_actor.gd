@@ -7,12 +7,16 @@ const Health = preload("res://features/combat/health.gd")
 const Player = preload("res://features/player/player.gd")
 const SlowStatus = preload("res://features/combat/slow_status.gd")
 const Comfort = preload("res://features/presentation/comfort.gd")
+const BodySilhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
 
 const HIT_TINT := Color(1.34, 1.14, 1.19)
 const HIT_FLASH_SECONDS := 0.14
 const DISSOLVE_TINT := Color("#eff2c6")
 const ELITE_CAPTION_CLEARANCE := 14.0
 const ELITE_CAPTION_SIZE := 16
+const POSE_PERIOD_TICKS := 2
+
+static var _next_pose_slot := 0
 
 @export var definition: EnemyDefinition
 
@@ -34,6 +38,9 @@ var _slow := SlowStatus.new()
 var _death_fade := 0.0
 var _elite_caption_y := -92.0
 var _elite_title: Label
+var _step_delta := 1.0 / 60.0
+var _pose_slot := 0
+var _pose_elapsed := 0.0
 
 
 func configure_spawn(health_multiplier: float, speed_multiplier: float, damage_multiplier: float) -> void:
@@ -59,11 +66,22 @@ func _ready() -> void:
 		queue_redraw()
 	health.damaged.connect(_on_damaged)
 	health.depleted.connect(_on_depleted)
+	BodySilhouette.bind(self, _body)
+	_pose_slot = _next_pose_slot
+	_next_pose_slot = (_next_pose_slot + 1) % POSE_PERIOD_TICKS
 
 
 func _physics_process(delta: float) -> void:
+	_step_delta = delta
 	if _slow.tick(delta):
 		_update_slow_visual()
+	# Stagger visual pose changes across the crowd. Movement and attacks still run every physics step.
+	_pose_elapsed += delta
+	if Engine.get_physics_frames() % POSE_PERIOD_TICKS == _pose_slot:
+		var old := BodySilhouette.capture_pose(_body)
+		_animate(_pose_elapsed)
+		BodySilhouette.retain_clear_pose(self, _body, old)
+		_pose_elapsed = 0.0
 	if not valid_target():
 		velocity = Vector2.ZERO
 		return
@@ -72,10 +90,6 @@ func _physics_process(delta: float) -> void:
 
 func _step_ai(_delta: float) -> void:
 	pass
-
-
-func _process(delta: float) -> void:
-	_animate(delta)
 
 
 func _animate(_delta: float) -> void:
@@ -89,20 +103,41 @@ func valid_target() -> bool:
 	)
 
 
-func chase(offset: Vector2, stop_distance: float) -> void:
-	if absf(offset.x) > 3.0:
-		_body.flip_h = offset.x < 0.0
+func chase(offset: Vector2, stop_distance: float) -> Dictionary:
+	_face(offset.x)
 	if offset.length_squared() > stop_distance * stop_distance:
 		velocity = offset.normalized() * effective_move_speed()
-		move_and_slide()
-	else:
-		velocity = Vector2.ZERO
+		return BodySilhouette.move_actor(self, _step_delta)
+	velocity = Vector2.ZERO
+	return {}
+
+
+func _face(horizontal: float) -> void:
+	if absf(horizontal) > 3.0 and _body.flip_h != (horizontal < 0.0):
+		var old := BodySilhouette.capture_pose(_body)
+		_body.flip_h = horizontal < 0.0
+		BodySilhouette.retain_clear_pose(self, _body, old)
+
+
+func contact_with_player(movement := {}) -> Dictionary:
+	if not valid_target():
+		return {}
+	# Preserve the sweep witness when storing world position rounds the exact stop.
+	if movement.get("actor") == target:
+		return movement
+	return BodySilhouette.overlap(self, target, true)
 
 
 func damage_player() -> bool:
+	var contact := contact_with_player()
+	return not contact.is_empty() and _apply_player_hit(contact.position, &"melee")
+
+
+func _apply_player_hit(point: Vector2, category: StringName) -> bool:
 	if not valid_target() or not health.is_alive():
 		return false
-	return target.receive_damage(contact_damage())
+	return target.receive_damage(contact_damage(), {"source": self, "category": category, "position": point,
+		"direction": global_position.direction_to(target.global_position), "contact_confirmed": true})
 
 
 func contact_damage() -> int:
@@ -169,6 +204,8 @@ func _draw() -> void:
 
 
 func _on_damaged(_amount: int) -> void:
+	if not Comfort.hit_flash:
+		return
 	if _hit_flash != null:
 		_hit_flash.kill()
 	_body.self_modulate = Color.WHITE.lerp(HIT_TINT, 0.35) if Comfort.reduced_effects else HIT_TINT
@@ -200,6 +237,7 @@ func dismiss() -> void:
 
 
 func _disable_combat() -> void:
+	BodySilhouette.unbind(self)
 	_slow.clear()
 	_update_slow_visual()
 	if _elite_title != null:

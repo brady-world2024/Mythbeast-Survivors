@@ -1,6 +1,6 @@
 # Privacy and Data Audit
 
-Scope: the game source, both the Android build 2 update probe and the final signed debug APK, and the checked-in iOS preset and installed template. A signed iOS archive still needs a separate audit.
+This audit covers the M8 source and build 2 artifacts. The M13 Android preset adds the platform `VIBRATE` permission for optional combat feedback and keeps Internet disabled. Haptic preferences are kept in the local save. A signed iOS archive still needs a separate audit. [M13 feedback](M13_COMBAT_FEEDBACK.md)
 
 | Data or surface | Evidence and disposition |
 | --- | --- |

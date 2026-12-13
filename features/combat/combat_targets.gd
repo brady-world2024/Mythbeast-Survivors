@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Health = preload("res://features/combat/health.gd")
+const Silhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
 
 
 static func living_health(candidate: Node2D) -> Health:
@@ -58,15 +59,21 @@ static func densest(
 	return best
 
 
-static func damage_area(candidates: Array[Node], origin: Vector2, radius: float, amount: int) -> int:
+static func damage_area(candidates: Array[Node], origin: Vector2, radius: float, amount: int, source: Node = null) -> int:
 	if radius <= 0.0 or amount <= 0:
 		return 0
 	var hits := 0
-	var radius_squared := radius * radius
 	for candidate in candidates:
 		var enemy := candidate as Node2D
 		var health := living_health(enemy)
-		if health != null and origin.distance_squared_to(enemy.global_position) <= radius_squared:
-			health.damage(amount)
-			hits += 1
+		if health == null:
+			continue
+		var contact := Silhouette.circle_contact(enemy, origin, radius)
+		if not contact.is_finite():
+			continue
+		var result := health.damage(amount, {
+			"source": source, "category": &"area", "direction": origin.direction_to(enemy.global_position),
+			"contact_confirmed": true, "position": contact,
+		})
+		hits += int(result.accepted)
 	return hits

@@ -31,6 +31,11 @@ var _facing_side := false
 var _hit_remaining := 0.0
 var _cast_remaining := 0.0
 var _settled := false
+var _combat_driven := false
+
+
+func use_combat_pose() -> void:
+	_combat_driven = true
 
 
 func set_motion(facing: Vector2, speed_ratio: float) -> void:
@@ -100,6 +105,13 @@ func _begin_outcome(expression: int) -> Tween:
 
 
 func _process(delta: float) -> void:
+	if not _combat_driven:
+		advance_pose(delta)
+
+
+func advance_pose(delta: float) -> void:
+	if _settled:
+		return
 	_hit_remaining = move_toward(_hit_remaining, 0.0, delta)
 	_cast_remaining = move_toward(_cast_remaining, 0.0, delta)
 	_idle_phase = fposmod(_idle_phase + TAU * delta / IDLE_DURATION, TAU)
@@ -115,10 +127,10 @@ func _process(delta: float) -> void:
 	var idle_y := -IDLE_HEIGHT * (0.5 - 0.5 * cos(_idle_phase))
 	var landing := (1.0 - lift) * _walk_strength
 	var cast_strength := sin(PI * _cast_remaining / CAST_DURATION)
-	var cast_lift := (2.0 if Comfort.reduced_effects else 5.0) * cast_strength
-	var hit_strength := _hit_remaining / HIT_DURATION * (0.4 if Comfort.reduced_effects else 1.0)
+	var cast_lift := 3.0 * cast_strength
+	var hit_strength := _hit_remaining / HIT_DURATION * (0.4 if Comfort.reduced_effects else 1.0) if Comfort.hit_flash else 0.0
 	var idle_stretch := sin(_idle_phase) * (1.0 - _walk_strength) * 0.012
-	var lift_y := lerpf(idle_y, -WALK_HEIGHT * lift, _walk_strength) - cast_lift + 2.0 * hit_strength
+	var lift_y := lerpf(idle_y, -WALK_HEIGHT * lift, _walk_strength) - cast_lift
 	_body.position = Vector2(2.1 * stride * _walk_strength, lift_y)
 	_body.rotation = (_forward_lean + 0.065 * stride) * _walk_strength + _forward_lean * cast_strength
 	_body.scale = _rest_scale * Vector2(1.0 + 0.037 * landing - idle_stretch, 1.0 - 0.043 * landing + idle_stretch + 0.045 * cast_strength)

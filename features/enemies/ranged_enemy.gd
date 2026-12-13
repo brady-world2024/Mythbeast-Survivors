@@ -3,6 +3,7 @@ extends "res://features/enemies/enemy_actor.gd"
 
 const RangedEnemyDefinition = preload("res://data/definitions/ranged_enemy_definition.gd")
 const Projectile = preload("res://features/combat/projectile.gd")
+const CrystalShard = preload("res://features/combat/crystal_shard.gd")
 const WeaponDefinition = preload("res://data/definitions/weapon_definition.gd")
 const Feedback = preload("res://features/presentation/feedback.gd")
 const WORLD_LAYER := 1
@@ -64,13 +65,12 @@ func _position_or_warn() -> void:
 			return
 		_obstructed = true
 		_until_attack = BLOCKED_RETRY
-	if absf(offset.x) > 3.0:
-		_body.flip_h = offset.x < 0.0
+	_face(offset.x)
 	if _obstructed:
 		chase(offset.rotated(0.7), 1.0)
 	elif distance < _ranged.retreat_range:
 		velocity = -offset.normalized() * effective_move_speed() * 0.68
-		move_and_slide()
+		BodySilhouette.move_actor(self, _step_delta)
 	else:
 		chase(offset, _ranged.preferred_range)
 
@@ -81,12 +81,11 @@ func _begin_warning() -> void:
 	var scale_factor := elite.attack_interval_multiplier if elite != null else 1.0
 	_until_attack = _ranged.projectile_interval * scale_factor
 	velocity = Vector2.ZERO
-	if absf(_facing.x) > 0.04:
-		_body.flip_h = _facing.x < 0.0
+	_face(_facing.x * 10.0)
 	_warning_length = _weapon.projectile_speed * _weapon.projectile_lifetime
 	var terrain := _wall_hit(global_position + _facing * _warning_length)
 	if not terrain.is_empty():
-		_warning_length = global_position.distance_to(terrain.position)
+		_warning_length = (global_position + CrystalShard.DRAW_HEIGHT).distance_to(terrain.position)
 	queue_redraw()
 
 
@@ -109,7 +108,8 @@ func _warning_seconds() -> float:
 
 
 func _wall_hit(destination: Vector2) -> Dictionary:
-	var query := PhysicsRayQueryParameters2D.create(global_position, destination, WORLD_LAYER)
+	var height := CrystalShard.DRAW_HEIGHT
+	var query := PhysicsRayQueryParameters2D.create(global_position + height, destination + height, WORLD_LAYER)
 	return get_world_2d().direct_space_state.intersect_ray(query)
 
 
@@ -129,10 +129,11 @@ func _draw() -> void:
 	super._draw()
 	if _phase != Phase.WIND_UP or not health.is_alive():
 		return
-	var tip := _facing * _warning_length
+	var start := CrystalShard.DRAW_HEIGHT
+	var tip := start + _facing * _warning_length
 	var side := _facing.orthogonal() * 9.0
-	draw_line(Vector2.ZERO, tip, Color(WARNING_BORDER, 0.68), 14.0, true)
-	draw_dashed_line(Vector2.ZERO, tip, WARNING_CORE, 2.6, 9.0, true)
+	draw_line(start, tip, Color(WARNING_BORDER, 0.68), 14.0, true)
+	draw_dashed_line(start, tip, WARNING_CORE, 2.6, 9.0, true)
 	if _warning_length > 22.0:
 		draw_polyline(PackedVector2Array([tip - _facing * 13.0 + side, tip, tip - _facing * 13.0 - side]),
 			WARNING_CORE, 2.8, true)

@@ -13,6 +13,12 @@
 
 Resource paths live under `data/abilities/`, `data/evolutions/`, and `data/weapons/`. The exported `catalog`, `evolution_catalog`, `base_ability_capacity`, and `evolution_capacity` on `RunAbilities` configure the player's options. The two default caps are six base abilities and two evolutions. The effective maximum base rank is the smaller of `max_rank` and the number of authored rank rows. Starter ranks come from the selected CharacterDefinition and count toward the same cap. Arcane Bolt starts on Aster. Once acquired, its Chain Lightning and Frost Touch modifiers become eligible for any hero. [Character System](CHARACTER_SYSTEM.md)
 
+## Attack geometry
+
+Flame Aura, Meteor Bloom, and Inferno Barrier's retaliation damage within their authored effect disks. A disk resolves against occupied artwork in the target's current pose. The outline follows the same radius and decorative sparks have no damage region.
+
+Spirit Blades draws its blade from the same raster source used for collision. Each physics step checks the blade's curved orbit and its translation relative to the target. A padded, swept chord conservatively shortlists each arc of up to 2 degrees. Only positive overlap at an actual unpadded blade pose can apply damage. The search bisects candidate intervals up to four additional times. Contacts briefer than the resulting sample interval can escape detection. The target's displayed frame and both actors' linear displacement represent that physics step. The rotation direction, starting phase, radius, blade count, damage, and 0.8-second per-target cooldown remain authored by the ability. [Blade artwork](../assets/combat/spirit_blade.svg) · [Attack geometry smoke tests](../tests/smoke/silhouette_attacks.gd)
+
 ## Public entry points
 
 | Caller | API and contract |

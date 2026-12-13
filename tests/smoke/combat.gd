@@ -1,6 +1,7 @@
 extends SceneTree
 
 const AppFixture = preload("res://tests/support/app_fixture.gd")
+const Silhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
 
 const HEALTH := preload("res://features/combat/health.gd")
 const SLIME_SCENE := "res://features/enemies/forest_slime.tscn"
@@ -246,8 +247,9 @@ func _record_spawn(enemy: Node2D) -> void:
 		and position.distance_to(_hero.global_position) >= float(_spawner.get("minimum_spawn_distance"))
 	)
 	for other in _enemies():
-		if other != enemy and (other as Node2D).global_position.distance_to(position) < 37.9:
-			_safe_spawns = false
+		if other != enemy:
+			_safe_spawns = _safe_spawns and other.global_position.distance_to(position) >= 37.9 \
+				and Silhouette.overlap(enemy, other).is_empty()
 	enemy.set_physics_process(false)
 
 

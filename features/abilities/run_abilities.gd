@@ -387,7 +387,7 @@ func _pulse_aura() -> void:
 	var damage_scale := evolution.damage_multiplier if evolution != null else 1.0
 	var radius := _aura_radius(evolution)
 	var damage := magic_damage(_value(FLAME_AURA, "damage") * damage_scale)
-	if Targets.damage_area(get_tree().get_nodes_in_group(ENEMIES), global_position, radius, damage) > 0:
+	if Targets.damage_area(get_tree().get_nodes_in_group(ENEMIES), global_position, radius, damage, self) > 0:
 		Feedback.sound(self, &"flame")
 
 
@@ -400,8 +400,8 @@ func _retaliate(_applied_damage: int) -> void:
 	_retaliation_cooldown = maxf(0.05, evolution.retaliation_interval)
 	_retaliation_pulse = RETALIATION_PULSE_DURATION
 	var damage := magic_damage(evolution.retaliation_damage)
-	Targets.damage_area(get_tree().get_nodes_in_group(ENEMIES), global_position, evolution.retaliation_radius, damage)
-	Feedback.sound(self, &"flame")
+	if Targets.damage_area(get_tree().get_nodes_in_group(ENEMIES), global_position, evolution.retaliation_radius, damage, self) > 0:
+		Feedback.sound(self, &"flame")
 	queue_redraw()
 
 

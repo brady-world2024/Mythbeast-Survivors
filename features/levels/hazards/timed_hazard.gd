@@ -8,6 +8,7 @@ enum State { IDLE, WARNING, RECOVERY }
 
 const HazardDefinition = preload("res://data/definitions/hazard_definition.gd")
 const Player = preload("res://features/player/player.gd")
+const Silhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
 
 var definition: HazardDefinition
 var state := State.IDLE
@@ -45,8 +46,11 @@ func advance(delta: float, allow_warning: bool, player: Player, random: RandomNu
 		State.WARNING:
 			state = State.RECOVERY
 			_remaining = definition.recovery_duration
-			var nearby := global_position.distance_squared_to(player.global_position) <= definition.radius * definition.radius
-			var hit := nearby and player.receive_damage(definition.damage)
+			var contact := Silhouette.circle_contact(player, global_position, definition.radius)
+			var hit := contact.is_finite() and player.receive_damage(definition.damage, {
+				"source": self, "category": &"hazard", "direction": global_position.direction_to(player.global_position),
+				"contact_confirmed": true, "position": contact,
+			})
 			pulsed.emit(hit)
 		State.RECOVERY:
 			state = State.IDLE

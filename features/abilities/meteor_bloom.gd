@@ -69,7 +69,7 @@ func _advance_impacts(delta: float) -> void:
 			continue
 		impact.landed = true
 		impact.remaining = IMPACT_DURATION
-		Targets.damage_area(get_tree().get_nodes_in_group(&"combat_enemies"), impact.center, impact.radius, impact.damage)
+		Targets.damage_area(get_tree().get_nodes_in_group(&"combat_enemies"), impact.center, impact.radius, impact.damage, self)
 		Feedback.sound(self, &"flame")
 
 

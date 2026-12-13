@@ -15,5 +15,5 @@ icon = ExtResource("2_icon")
 effect_script = ExtResource("3_effect")
 max_rank = 5
 rank_values = Array[Dictionary]([{"blades": 2, "radius": 70, "damage": 8, "degrees_per_second": 180}, {"blades": 2, "radius": 70, "damage": 10, "degrees_per_second": 180}, {"blades": 3, "radius": 70, "damage": 10, "degrees_per_second": 180}, {"blades": 3, "radius": 75, "damage": 13, "degrees_per_second": 210}, {"blades": 4, "radius": 75, "damage": 13, "degrees_per_second": 210}])
-limits = {"target_interval": 0.8, "blade_hit_radius": 12}
+limits = {"target_interval": 0.8}
 rank_detail_template = "{blades} blades · {damage} damage · {radius} orbit"

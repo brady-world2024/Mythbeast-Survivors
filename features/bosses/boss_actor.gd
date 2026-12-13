@@ -9,6 +9,7 @@ const BossDefinition = preload("res://data/definitions/boss_definition.gd")
 const Health = preload("res://features/combat/health.gd")
 const Player = preload("res://features/player/player.gd")
 const SlowStatus = preload("res://features/combat/slow_status.gd")
+const BodySilhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
 
 const WORLD_LAYER := 1
 const PLAYER_LAYER := 2
@@ -65,7 +66,8 @@ func start(player: Player) -> void:
 	_target = player
 	_combat_active = true
 	collision_layer = ENEMY_LAYER
-	collision_mask = WORLD_LAYER | PLAYER_LAYER
+	collision_mask = WORLD_LAYER
+	BodySilhouette.bind(self, _body)
 	add_to_group(COMBAT_TARGETS)
 	_begin_combat()
 	set_physics_process(true)
@@ -79,6 +81,7 @@ func stop_combat() -> void:
 	velocity = Vector2.ZERO
 	if is_in_group(COMBAT_TARGETS):
 		remove_from_group(COMBAT_TARGETS)
+	BodySilhouette.unbind(self)
 	collision_layer = 0
 	collision_mask = 0
 	_slow.clear()
@@ -112,8 +115,8 @@ func _scaled_damage(amount: int) -> int:
 	return roundi(amount * _run_damage_multiplier)
 
 
-func _damage_target(amount: int) -> bool:
-	return _target.receive_damage(_scaled_damage(amount))
+func _damage_target(amount: int, context: Dictionary = {}) -> bool:
+	return _target.receive_damage(_scaled_damage(amount), context)
 
 
 func _on_health_changed(current: int, maximum: int) -> void:

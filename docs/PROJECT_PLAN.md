@@ -17,6 +17,7 @@ Build a standalone, offline, portrait native Android and iPhone game with Englis
 | M10 | Playable roster, unique talents, local character unlocks and records |
 | M11 | Crystal Caverns, three cavern enemies, two elite variants, Resonance Crystals, Prismheart Guardian, and independent stage difficulties |
 | M12 | Optional random discoveries, blessings, Trial of Echoes, shared event treasure, and temporary XP attraction |
+| M13 | Source-alpha silhouette combat, responsive movement, mobile vibration, and clearer battle feedback |
 
 M8 is a stabilization milestone. Scope includes verified defects, compatibility, performance, build work, evidence and English documentation. Content expansion, accounts, ads, analytics, and network features are outside M8. Android and iOS are accepted independently against the [M8 release gates](M8_RELEASE_GATES.md). See [task status](TASK_STATUS.md) for evidence and outstanding items.
 
@@ -26,4 +27,6 @@ M10 adds a shared character setup for future stages. See [Character System](CHAR
 
 M11 introduces World 2 within the shared offline arena. See [Crystal Caverns](CRYSTAL_CAVERNS.md), the [world expansion guide](WORLD_EXPANSION_GUIDE.md), and the [M11 test report](M11_TEST_REPORT.md).
 
-M12 adds run-only exploration with four archetypes and independently configured pools in both stages. Equipment and permanent collection remain planned for M13. [Random event system](RANDOM_EVENT_SYSTEM.md) · [M12 test report](M12_TEST_REPORT.md)
+M12 adds run-only exploration with four archetypes and independently configured pools in both stages. [Random event system](RANDOM_EVENT_SYSTEM.md) · [M12 test report](M12_TEST_REPORT.md)
+
+M13 replaces the earlier equipment milestone and the separate M13.5 proposal. Equipment, enhancement, inventory, and permanent collection are deferred. M14 will be planned after M13 evaluation. [M13 game feel design](M13_GAME_FEEL_DESIGN.md) · [Collision architecture](COLLISION_ARCHITECTURE.md) · [M13 test report](M13_TEST_REPORT.md)

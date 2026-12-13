@@ -65,8 +65,9 @@ fi
 awk '/^(package:|minSdkVersion:|targetSdkVersion:|application-label:|native-code:)/' <<< "$badging"
 permissions=$("$build_tools/aapt2" dump permissions "$staged_apk")
 printf '%s\n' "$permissions"
-if [[ $permissions == *"uses-permission"* ]]; then
-    printf '%s\n' 'Inspect unexpected Android manifest permissions before installing.' >&2
+requested_permissions=$(awk -F "'" '/^uses-permission/ { print $2 }' <<< "$permissions")
+if [[ $requested_permissions != android.permission.VIBRATE ]]; then
+    printf '%s\n' 'The Android APK must request only the VIBRATE permission.' >&2
     exit 1
 fi
 

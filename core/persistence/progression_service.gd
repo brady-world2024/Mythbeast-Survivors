@@ -318,25 +318,35 @@ func purchase(id: StringName, requested_rank: int) -> StringName:
 
 
 func audio_settings() -> Dictionary:
-	return _snapshot.settings.duplicate()
+	return _snapshot.settings.duplicate(true)
+
+
+func feedback_settings() -> Dictionary:
+	return SaveStore.FeedbackPreferences.normalize(_snapshot.settings.get("feedback"))
 
 
 func set_audio(music: float, sfx: float) -> bool:
 	return set_settings(music, sfx, _snapshot.settings.reduced_effects)
 
 
-func set_settings(music: float, sfx: float, reduced_effects: bool) -> bool:
+func set_settings(music: float, sfx: float, reduced_effects: bool, feedback: Dictionary = {}) -> bool:
 	if not is_finite(music) or not is_finite(sfx) or music < 0.0 or music > 1.0 or sfx < 0.0 or sfx > 1.0:
 		return false
+	var previous_feedback := feedback_settings()
+	var next_feedback := SaveStore.FeedbackPreferences.normalize(previous_feedback.merged(feedback, true))
 	if is_equal_approx(float(_snapshot.settings.music_volume), music) \
 		and is_equal_approx(float(_snapshot.settings.sfx_volume), sfx) \
-		and _snapshot.settings.reduced_effects == reduced_effects:
+		and _snapshot.settings.reduced_effects == reduced_effects and previous_feedback == next_feedback:
 		return true
 
 	var next := _snapshot.duplicate(true)
 	next.settings.music_volume = music
 	next.settings.sfx_volume = sfx
 	next.settings.reduced_effects = reduced_effects
+	if next_feedback == SaveStore.FeedbackPreferences.DEFAULTS:
+		next.settings.erase("feedback")
+	else:
+		next.settings["feedback"] = next_feedback
 	return _save(next)
 
 

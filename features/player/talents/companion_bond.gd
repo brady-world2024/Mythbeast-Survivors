@@ -4,6 +4,7 @@ const HealingSprite = preload("res://features/abilities/healing_sprite.gd")
 const Targets = preload("res://features/combat/combat_targets.gd")
 const Comfort = preload("res://features/presentation/comfort.gd")
 const Feedback = preload("res://features/presentation/feedback.gd")
+const Silhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
 const PULSE_DURATION := 0.25
 
 var _interval := 4.0
@@ -51,9 +52,10 @@ func _attack_from_companion() -> void:
 	if target_health == null:
 		return
 	_pulse_start = origin
-	_pulse_end = target.global_position + Vector2(0, -20)
+	_pulse_end = Silhouette.aim_point(target, target.global_position + Vector2(0, -20))
 	_pulse = PULSE_DURATION
-	target_health.damage(abilities.magic_damage(_damage))
+	target_health.damage(abilities.magic_damage(_damage), {"source": self, "category": &"companion",
+		"position": _pulse_end, "direction": origin.direction_to(_pulse_end)})
 	Feedback.sound(self, &"frost")
 	queue_redraw()
 

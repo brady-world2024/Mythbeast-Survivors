@@ -5,6 +5,7 @@ const CharacterTalent = preload("res://features/player/talents/character_talent.
 const Health = preload("res://features/combat/health.gd")
 const RunAbilities = preload("res://features/abilities/run_abilities.gd")
 const RunEventEffects = preload("res://features/player/run_event_effects.gd")
+const CombatSilhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
 
 @export var definition: CharacterDefinition
 
@@ -21,6 +22,8 @@ var _bonus_health := 0
 var _initial_magic_multiplier := 1.0
 var _permanent_speed_multiplier := 1.0
 var _invulnerability_remaining := 0.0
+var _body_art: Sprite2D
+var _last_speed_ratio := 0.0
 
 
 func configure_run(character: CharacterDefinition, bonus_health: int = 0,
@@ -50,6 +53,11 @@ func _ready() -> void:
 	add_child(event_effects)
 	_visual = definition.visual_scene.instantiate()
 	$VisualAnchor.add_child(_visual)
+	_body_art = _visual.get_node("Body") as Sprite2D
+	CombatSilhouette.warm_catalog()
+	CombatSilhouette.bind(self, _body_art)
+	add_to_group(&"player_hurtboxes")
+	_visual.call(&"use_combat_pose")
 	abilities.effect_cast.connect(play_cast)
 	health.damaged.connect(_on_damaged)
 	health.depleted.connect(_on_depleted)
@@ -61,6 +69,9 @@ func _ready() -> void:
 
 
 func stop_run() -> void:
+	CombatSilhouette.unbind(self)
+	if is_in_group(&"player_hurtboxes"):
+		remove_from_group(&"player_hurtboxes")
 	basic_attack.set_physics_process(false)
 	if event_effects != null:
 		event_effects.stop()
@@ -71,15 +82,21 @@ func stop_run() -> void:
 	abilities.stop()
 
 
-func receive_damage(amount: int) -> bool:
-	if amount <= 0 or not health.is_alive() or _invulnerability_remaining > 0.0:
+func receive_damage(amount: int, context: Dictionary = {}) -> bool:
+	if amount <= 0 or not health.is_alive():
+		health.reject_damage(amount, &"dead" if not health.is_alive() else &"no_damage", context)
 		return false
-	_invulnerability_remaining = definition.damage_invulnerability
+	if _invulnerability_remaining > 0.0:
+		health.reject_damage(amount, &"invulnerable", context)
+		return false
 	var damage := abilities.damage_after_guard(amount)
 	if damage < amount:
 		abilities.play_guard_block()
-	health.damage(damage)
-	return true
+	var hit := context.duplicate()
+	hit["requested_damage"] = amount
+	if damage > 0:
+		_invulnerability_remaining = definition.damage_invulnerability
+	return health.damage(damage, hit).accepted
 
 
 func effective_move_speed() -> float:
@@ -111,10 +128,12 @@ func _physics_process(delta: float) -> void:
 	var direction := move_direction.limit_length()
 	var speed := effective_move_speed()
 	velocity = direction * speed
-	move_and_slide()
-	if _visual.has_method(&"set_motion"):
-		var speed_ratio := get_real_velocity().length() / maxf(1.0, speed)
-		_visual.call(&"set_motion", direction, minf(1.0, speed_ratio))
+	var previous := CombatSilhouette.capture_pose(_body_art)
+	_visual.call(&"set_motion", direction, _last_speed_ratio)
+	_visual.call(&"advance_pose", delta)
+	CombatSilhouette.retain_clear_pose(self, _body_art, previous)
+	CombatSilhouette.move_actor(self, delta)
+	_last_speed_ratio = minf(1.0, CombatSilhouette.real_velocity(self, delta).length() / maxf(1.0, speed))
 
 
 func _on_damaged(_amount: int) -> void:

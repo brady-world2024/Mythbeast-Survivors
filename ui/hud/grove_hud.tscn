@@ -3,6 +3,15 @@
 [ext_resource type="Script" path="res://ui/hud/grove_hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://ui/components/safe_area.gd" id="2_safe"]
 
+[sub_resource type="StyleBoxEmpty" id="NoHpBackground"]
+
+[sub_resource type="StyleBoxFlat" id="TrailFill"]
+bg_color = Color(0.907, 0.679, 0.378, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+
 [node name="HUD" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -80,11 +89,29 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"CaptionLabel"
 
-[node name="Health" type="ProgressBar" parent="SafeArea/Stack/Vitals/Columns/Bars"]
-unique_name_in_owner = true
+[node name="HealthBars" type="Control" parent="SafeArea/Stack/Vitals/Columns/Bars"]
 custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
+mouse_filter = 2
+
+[node name="HealthTrail" type="ProgressBar" parent="SafeArea/Stack/Vitals/Columns/Bars/HealthBars"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
 theme_type_variation = &"HealthProgress"
+theme_override_styles/fill = SubResource("TrailFill")
+value = 100.0
+show_percentage = false
+mouse_filter = 2
+
+[node name="Health" type="ProgressBar" parent="SafeArea/Stack/Vitals/Columns/Bars/HealthBars"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_type_variation = &"HealthProgress"
+theme_override_styles/background = SubResource("NoHpBackground")
 value = 100.0
 show_percentage = false
 mouse_filter = 2

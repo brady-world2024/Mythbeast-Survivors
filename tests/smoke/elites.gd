@@ -91,7 +91,7 @@ func _test_royal() -> void:
 		await physics_frame
 	_check(fang.get("_stage") == 1 and fang.position.is_equal_approx(Vector2(-115, 0)),
 		"Royal uses a longer stationary lunge telegraph")
-	player.position = Vector2(0, 102)
+	player.position = Vector2(0, 180)
 	for frame in 23:
 		await physics_frame
 	_check(absf(fang.position.y) < 0.1 and player.get_node("Health").get("current") == 100,

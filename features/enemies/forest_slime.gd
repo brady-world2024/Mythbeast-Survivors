@@ -9,30 +9,34 @@ var _contact_pose := 0.0
 
 func _step_ai(delta: float) -> void:
 	_contact_cooldown = move_toward(_contact_cooldown, 0.0, delta)
-	var reach_squared := definition.contact_range * definition.contact_range
 	var offset := target.global_position - global_position
 	if _contact_windup > 0.0:
 		_contact_windup = move_toward(_contact_windup, 0.0, delta)
-		if offset.length_squared() > reach_squared:
+		var contact := contact_with_player()
+		if offset.length_squared() > definition.contact_range * definition.contact_range and contact.is_empty():
 			_contact_windup = 0.0
 		elif _contact_windup == 0.0:
-			_contact_hit()
+			_contact_hit(contact)
 		queue_redraw()
 		return
-	chase(offset, definition.contact_range)
-	if _contact_cooldown == 0.0 and global_position.distance_squared_to(target.global_position) <= reach_squared:
+	var movement := chase(offset, 0.0)
+	if _contact_cooldown == 0.0:
+		var contact := contact_with_player(movement)
+		if contact.is_empty():
+			return
 		if elite != null and elite.warning_seconds > 0.0:
 			_contact_windup = elite.warning_seconds
 			velocity = Vector2.ZERO
 			queue_redraw()
 		else:
-			_contact_hit()
+			_contact_hit(contact)
 
 
-func _contact_hit() -> void:
+func _contact_hit(contact: Dictionary) -> void:
 	_contact_cooldown = definition.contact_interval
 	_contact_pose = 1.0
-	damage_player()
+	if not contact.is_empty():
+		_apply_player_hit(contact.position, &"melee")
 
 
 func _draw() -> void:
@@ -46,7 +50,7 @@ func _draw() -> void:
 func _animate(delta: float) -> void:
 	var speed_ratio := 0.0
 	if not velocity.is_zero_approx():
-		speed_ratio = minf(get_real_velocity().length() / definition.move_speed, 1.0)
+		speed_ratio = minf(velocity.length() / definition.move_speed, 1.0)
 	_hop_strength = move_toward(_hop_strength, speed_ratio, 8.0 * delta)
 	_contact_pose = move_toward(_contact_pose, 0.0, 5.0 * delta)
 	_bounce_phase = fposmod(_bounce_phase + delta * lerpf(0.8, 2.2, _hop_strength), 1.0)

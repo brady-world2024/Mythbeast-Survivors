@@ -91,11 +91,24 @@ func _test_crystal_lance() -> void:
 		"Pause freezes the warning and prevents a projectile from spawning")
 	paused = false
 	_player.move_direction = Vector2.DOWN
-	await _ticks(20)
+	await _ticks(46)
 	_player.move_direction = Vector2.ZERO
 	var recovered := await _until(Boss.State.RECOVERY)
 	_check(recovered and _boss._lance_direction == direction and _player.health.current == 100,
 		"Normal movement off the marked lane dodges the locked Lance")
+
+	for path in ["lumi", "bram"]:
+		var character := load("res://data/characters/%s.tres" % path) as CharacterDefinition
+		_build_world(Vector2(184, 0), 1.0, 1.0, character)
+		_boss.start(_player)
+		warned = await _until(Boss.State.LANCE_WARNING)
+		var maximum := _player.health.maximum
+		_player.move_direction = Vector2.DOWN
+		await _ticks(49)
+		_player.move_direction = Vector2.ZERO
+		recovered = await _until(Boss.State.RECOVERY)
+		_check(warned and recovered and _player.health.current == maximum,
+			"%s can dodge the visible Lance from its warning at base movement speed" % path)
 
 	_build_world(Vector2(164, 0), HARD.boss_hp_multiplier, HARD.boss_damage_multiplier)
 	_boss.start(_player)
@@ -140,11 +153,25 @@ func _test_shardfall() -> void:
 	_boss.start(_player)
 	_boss._next_attack = 1
 	await _until(Boss.State.SHARDFALL_WARNING)
-	_player.move_direction = Vector2.UP
-	await _ticks(24)
+	_player.move_direction = Vector2(1, -1).normalized()
+	await _ticks(44)
 	_player.move_direction = Vector2.ZERO
 	resolved = await _until(Boss.State.RECOVERY)
 	_check(resolved and _player.health.current == 100, "Walking out of a marked Shardfall circle avoids damage")
+
+	for path in ["lumi", "bram"]:
+		var character := load("res://data/characters/%s.tres" % path) as CharacterDefinition
+		_build_world(Vector2(155, 0), 1.0, 1.0, character)
+		_boss.start(_player)
+		_boss._next_attack = 1
+		warned = await _until(Boss.State.SHARDFALL_WARNING)
+		var maximum := _player.health.maximum
+		_player.move_direction = Vector2(1, -1).normalized()
+		await _ticks(48)
+		_player.move_direction = Vector2.ZERO
+		resolved = await _until(Boss.State.RECOVERY)
+		_check(warned and resolved and _player.health.current == maximum,
+			"%s can clear every Shardfall disk from its warning at base movement speed" % path)
 
 
 func _test_resonance() -> void:
@@ -175,7 +202,7 @@ func _test_resonance() -> void:
 	_enter_phase_two()
 	await _until(Boss.State.RESONANCE_WARNING)
 	var bearing := _boss._gap_angle + PI * 0.7
-	_player.global_position = _boss._origin + Vector2.from_angle(bearing) * 150.0
+	_player.global_position = _boss._origin + Vector2.from_angle(bearing) * 195.0
 	var waving := await _until(Boss.State.RESONANCE_WAVE)
 	await _ticks(10)
 	var radius := _boss._wave_radius
@@ -184,7 +211,7 @@ func _test_resonance() -> void:
 	_check(waving and _boss._wave_radius == radius and _player.health.current == 100,
 		"Pause freezes the expanding ring before it reaches the player")
 	paused = false
-	await _ticks(26)
+	await _ticks(42)
 	_check(_player.health.current == 84 and _boss._wave_hit, "The marked danger sector deals 16 damage")
 	_player._invulnerability_remaining = 0.0
 	_player.global_position = _boss._origin + Vector2.from_angle(bearing) * (_boss._wave_radius + 10.0)

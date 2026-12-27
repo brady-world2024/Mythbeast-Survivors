@@ -7,7 +7,8 @@ const Geometry = preload("res://features/combat/silhouette/silhouette_geometry.g
 const Comfort = preload("res://features/presentation/comfort.gd")
 const BLADE_ART := preload("res://assets/combat/spirit_blade.svg")
 const BLADE_ART_SCALE := 0.5
-const DRAW_OFFSET := Vector2(0.0, -10.0)
+# Stable torso pivot relative to the hero's feet, shared by drawing and swept contact.
+const ORBIT_CENTER := Vector2(0.0, -68.0)
 const MAX_SWEEP_ANGLE := PI / 90.0
 const SEARCH_DEPTH := 4
 
@@ -225,7 +226,7 @@ func _art_pose(angle: float, center: Vector2) -> Transform2D:
 
 
 func _blade_center(angle: float) -> Vector2:
-	return Vector2.from_angle(angle) * _radius + DRAW_OFFSET
+	return ORBIT_CENTER + Vector2.from_angle(angle) * _radius
 
 
 func _draw() -> void:

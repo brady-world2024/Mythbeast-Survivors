@@ -1,6 +1,9 @@
 extends SceneTree
 
 const FACADE := "res://features/combat/silhouette/combat_silhouette.gd"
+const Roster = preload("res://data/character_roster.gd")
+const Player = preload("res://features/player/player.gd")
+const STEP := 1.0 / 60.0
 const HERO = preload("res://features/player/player.tscn")
 const SLIME = preload("res://features/enemies/forest_slime.tscn")
 const BOLT = preload("res://features/combat/arcane_bolt.tscn")
@@ -49,8 +52,92 @@ func _run() -> void:
 		await _check_wall_occlusion(holder)
 	holder.queue_free()
 	await process_frame
+	if ResourceLoader.exists(FACADE):
+		_check_contact_turns(load(FACADE))
+		_check_ledge(load(FACADE))
 	print("Silhouette runtime smoke: %d checks, %d failures" % [_checks, _failures])
 	quit(int(_failures > 0))
+
+
+func _check_contact_turns(facade: Script) -> void:
+	var slime := SLIME.instantiate() as CharacterBody2D
+	root.add_child(slime)
+	slime.set_physics_process(false)
+	for character in Roster.new().characters():
+		for approach in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+			for turn in [approach.orthogonal(), -approach.orthogonal(), -approach]:
+				var hero := HERO.instantiate() as Player
+				hero.configure_run(character)
+				hero.position = -approach * 210.0
+				root.add_child(hero)
+				hero.move_direction = approach
+				for frame in 100:
+					var previous := hero.position
+					hero._physics_process(STEP)
+					if hero.position.distance_to(previous) < 0.15:
+						break
+				var start := hero.position
+				var limit := hero.effective_move_speed() * STEP
+				var clear: bool = facade.overlap(hero, slime).is_empty()
+				var bounded := true
+				hero.move_direction = turn
+				for frame in 18:
+					hero._physics_process(STEP)
+					var distance := 0.0
+					for segment: Dictionary in facade.movement_step(hero).segments:
+						distance += segment.travel.length()
+					bounded = bounded and distance <= limit + 0.0001
+					clear = clear and facade.overlap(hero, slime).is_empty()
+				var label := "%s approaching %s and turning %s" % [character.id, approach, turn]
+				var along := (hero.position - start).dot(turn)
+				_check(start.dot(approach) < 0.0 and along > limit * 9.0,
+					"%s can move freely along the open side (%.2f)" % [label, along])
+				_check(clear and bounded, "%s stays clear and within each frame's travel budget" % label)
+				hero.free()
+	slime.free()
+
+
+func _box(facade: Script, size: Vector2i, position: Vector2) -> CharacterBody2D:
+	var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	image.fill(Color.WHITE)
+	var actor := CharacterBody2D.new()
+	var sprite := Sprite2D.new()
+	sprite.texture = ImageTexture.create_from_image(image)
+	actor.position = position
+	actor.add_child(sprite)
+	root.add_child(actor)
+	facade.bind(actor, sprite)
+	return actor
+
+
+func _check_ledge(facade: Script) -> void:
+	var hero := _box(facade, Vector2i(2, 2), Vector2.ZERO)
+	hero.add_to_group(&"player_hurtboxes")
+	var ledge := _box(facade, Vector2i(8, 4), Vector2(4.75, 3))
+	var blocker := _box(facade, Vector2i(1, 8), Vector2(-1.625, 0))
+	facade.move_actor(hero, STEP, Vector2.DOWN * 3.0)
+	_check(hero.position.y <= 0.0001 and hero.position.x >= -0.1251
+		and facade.overlap(hero, blocker).is_empty() and facade.overlap(hero, ledge).is_empty(),
+		"A second body closes the only route around a small ledge")
+	blocker.free()
+	hero.position = Vector2.ZERO
+	facade.move_actor(hero, STEP, Vector2.DOWN * 3.0, false)
+	_check(hero.position.is_zero_approx(), "A non-sliding attack stops at the first occupied cell")
+	facade.move_actor(hero, STEP, Vector2.DOWN * 3.0)
+	_check(hero.position.y > 1.0 and facade.overlap(hero, ledge).is_empty(),
+		"An open ledge permits a swept sidestep and continuing along the requested path")
+	ledge.position = Vector2(4.99, 0)
+	hero.position = Vector2.ZERO
+	var art := hero.get_child(0) as Sprite2D
+	var old: Dictionary = facade.capture_pose(art)
+	art.position.x = 1.0
+	facade.retain_clear_pose(hero, art, old)
+	_check(art.position.is_zero_approx(), "A small initial overlap cannot grow through a pose change")
+	facade.move_actor(hero, STEP, Vector2.DOWN * 3.0)
+	_check(hero.position.y > 1.0 and facade.overlap(hero, ledge).is_empty(),
+		"Tangent input recovers a small initial overlap before continuing")
+	hero.free()
+	ledge.free()
 
 
 func _check_runtime(facade: Script, hero: CharacterBody2D, enemy: CharacterBody2D, holder: Node2D) -> void:

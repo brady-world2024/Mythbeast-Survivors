@@ -286,12 +286,14 @@ class SweepSearch:
 		var initial_frontier := 0.0
 		var time_tolerance := EPSILON / _world_distance if _moving else 0.0
 		var pending: Array[Vector2i] = [Vector2i.ZERO]
+		# The same sweep expands every node and leaf until we find an earlier hit.
+		var offset := _travel.min(Vector2.ZERO) - _bounds_tolerance
+		var padding := _travel.abs() + 2.0 * _bounds_tolerance
 		while not pending.is_empty():
 			var pair: Vector2i = pending.pop_back()
 			var a_box := _relative * mask_a.node_bounds[pair.x]
 			var b_box := mask_b.node_bounds[pair.y]
-			var travel := _travel * minf(1.0, best)
-			if not GeometryMath._allows_bounds(a_box, b_box, travel, _bounds_tolerance):
+			if not Rect2(a_box.position + offset, a_box.size + padding).intersects(b_box, true):
 				continue
 			var left_a := mask_a.node_left[pair.x]
 			var left_b := mask_b.node_left[pair.y]
@@ -308,10 +310,13 @@ class SweepSearch:
 					var index_a := mask_a.order[ia]
 					var a := mask_a.rectangles[index_a]
 					var candidate_a := _relative * a
+					var swept := Rect2(candidate_a.position + offset, candidate_a.size + padding)
+					if not swept.intersects(b_box, true):
+						continue
 					for ib in range(first_b, first_b + mask_b.node_count[pair.y]):
 						var index_b := mask_b.order[ib]
 						var b := mask_b.rectangles[index_b]
-						if not GeometryMath._allows_bounds(candidate_a, b, travel, _bounds_tolerance):
+						if not swept.intersects(b, true):
 							continue
 						if boolean_only:
 							if _static_contact(a, b):
@@ -335,6 +340,9 @@ class SweepSearch:
 							or (best_overlap == _contact_initial and indices >= best_pair)):
 							continue
 						best = fraction
+						var travel := _travel * best
+						offset = travel.min(Vector2.ZERO) - _bounds_tolerance
+						padding = travel.abs() + 2.0 * _bounds_tolerance
 						best_pair = indices
 						best_overlap = _contact_initial
 						best_axis = _contact_normal
@@ -452,4 +460,4 @@ class SweepSearch:
 					nearest = distance
 					position = boundary_point
 		return {"fraction": fraction, "normal": normal, "position": _target_pose * position,
-			"starting_overlap": initial}
+			"starting_overlap": initial, "cell_a": a, "cell_b": b}

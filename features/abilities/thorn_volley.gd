@@ -4,7 +4,6 @@ const Targets = preload("res://features/combat/combat_targets.gd")
 const Feedback = preload("res://features/presentation/feedback.gd")
 const Projectile = preload("res://features/combat/projectile.gd")
 const WeaponDefinition = preload("res://data/definitions/weapon_definition.gd")
-const Silhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
 const THORN := preload("res://features/combat/thorn.tscn")
 
 var _shot := WeaponDefinition.new()
@@ -38,15 +37,14 @@ func _physics_process(delta: float) -> void:
 	if target == null:
 		_cooldown = 0.1
 		return
-	var muzzle := origin + Projectile.VISUAL_HEIGHT
-	var aim := muzzle.direction_to(Silhouette.aim_point(target, target.global_position + Projectile.VISUAL_HEIGHT))
-	if aim.is_zero_approx():
-		aim = Vector2.RIGHT
+	var pose: Transform2D
 	_shot.damage = magic_damage(value("damage"))
 	for index in _projectile_count:
 		var projectile := THORN.instantiate() as Projectile
+		if index == 0:
+			pose = Projectile.aimed_pose(projectile, origin, target)
 		projectile_parent.add_child(projectile)
-		projectile.launch(origin, Projectile.fan_direction(aim, index, _projectile_count, _spread), _shot)
+		projectile.launch(pose.origin, Projectile.fan_direction(pose.x, index, _projectile_count, _spread), _shot)
 	_cooldown = _shot.attack_interval
 	cast.emit()
 	Feedback.sound(self, &"bolt_fire")

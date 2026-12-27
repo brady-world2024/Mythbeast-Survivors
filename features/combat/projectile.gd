@@ -8,6 +8,7 @@ const Silhouette = preload("res://features/combat/silhouette/combat_silhouette.g
 const IMPACT_DURATION := 0.18
 const VISUAL_HEIGHT := Vector2(0, -30)
 const WORLD_LAYER := 1
+const LAUNCH_CLEARANCE := 0.25
 
 @export var core_texture: Texture2D
 
@@ -15,6 +16,30 @@ var _remaining_lifetime := 0.0
 var _damage := 0
 var _impact_remaining := 0.0
 var _impact_offset := Vector2.ZERO
+
+
+## The launch anchor is below the visible core. Limit the rise at both ends of
+## an aimed shot so its World footprint can fly parallel to a nearby wall.
+static func aimed_pose(shot: Node2D, origin: Vector2, target: Node2D) -> Transform2D:
+	var muzzle := origin + VISUAL_HEIGHT
+	var aim := Silhouette.aim_point(target, target.global_position + VISUAL_HEIGHT)
+	var footprint := shot.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if footprint != null and footprint.shape != null:
+		var space := target.get_world_2d().direct_space_state
+		var query := PhysicsShapeQueryParameters2D.new()
+		query.shape = footprint.shape
+		query.collision_mask = WORLD_LAYER
+		query.margin = LAUNCH_CLEARANCE
+		muzzle = _clear_core(space, query, origin, muzzle)
+		aim = _clear_core(space, query, target.global_position, aim)
+	return Transform2D(muzzle.angle_to_point(aim), muzzle - VISUAL_HEIGHT)
+
+
+static func _clear_core(space: PhysicsDirectSpaceState2D, query: PhysicsShapeQueryParameters2D,
+		feet: Vector2, preferred: Vector2) -> Vector2:
+	query.transform = Transform2D(0.0, feet)
+	query.motion = preferred - feet
+	return feet + query.motion * space.cast_motion(query)[0]
 
 
 func launch(origin: Vector2, direction: Vector2, weapon: WeaponDefinition) -> void:
@@ -127,8 +152,11 @@ func _impact(enemy: Node2D, point: Vector2) -> void:
 	_impact_remaining = IMPACT_DURATION
 	_on_impact()
 	queue_redraw()
-	if _damage_target(enemy, point, direction) or enemy == null:
+	# Actor hits already have a cue selected from the resolved damage.
+	if enemy == null:
 		Feedback.sound(self, &"bolt_impact")
+	else:
+		_damage_target(enemy, point, direction)
 
 
 func _damage_target(enemy: Node2D, point: Vector2, direction: Vector2) -> bool:

@@ -6,11 +6,15 @@ const Character := preload("res://data/definitions/character_definition.gd")
 const Difficulty := preload("res://data/definitions/difficulty_definition.gd")
 const Player := preload("res://features/player/player.gd")
 const Actor := preload("res://features/enemies/enemy_actor.gd")
+const Projectile := preload("res://features/combat/projectile.gd")
 const Boss := preload("res://features/bosses/ancient_grove_beast.gd")
 const Health := preload("res://features/combat/health.gd")
 const Treasure := preload("res://features/progression/treasure_rewards.gd")
 const HERO := preload("res://features/player/player.tscn")
 const SLIME := preload("res://features/enemies/forest_slime.tscn")
+const MITE := preload("res://features/enemies/crystal_mite.tscn")
+const GROVE := preload("res://features/levels/whispering_grove/whispering_grove.tscn")
+const CAVERNS := preload("res://features/levels/crystal_caverns/crystal_caverns.tscn")
 const BEAST := preload("res://features/bosses/ancient_grove_beast.tscn")
 const EMERALD := preload("res://data/elites/emerald_slime.tres")
 const DIFFICULTIES: Array[Difficulty] = [
@@ -35,6 +39,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	for scene in [GROVE, CAVERNS]:
+		await _check_north_shots(scene)
+		await _check_blade_approaches(scene)
 	for hero in Roster.new().characters():
 		_check_m9_builds(hero)
 		for difficulty in DIFFICULTIES:
@@ -43,6 +50,86 @@ func _run() -> void:
 		_world.free()
 	print("Character matchup smoke: %d checks, %d failures" % [_checks, _failures])
 	quit(0 if _failures == 0 else 1)
+
+
+func _prepare_arena(scene: PackedScene, id: StringName) -> void:
+	if is_instance_valid(_world):
+		_world.free()
+	_world = scene.instantiate()
+	_hero = _world.get_node("%Player")
+	_hero.configure_run(Roster.new().find(id))
+	root.add_child(_world)
+	_world.get_node("%WaveSpawner").stop()
+	await _ticks(5)
+
+
+func _check_north_shots(scene: PackedScene) -> void:
+	for distance in [44.0, 36.0, 30.0, 24.0, 16.1]:
+		await _prepare_arena(scene, &"aster")
+		var north := (_world.get_node("World/ArenaBounds/North") as Node2D).global_position.y
+		_hero.global_position = Vector2(-60.0, north + distance)
+		var slime := _edge_slime(north)
+		await _ticks(3)
+		var bolt := get_first_node_in_group(&"arcane_bolts") as Projectile
+		_check(_flying_inside(bolt, north),
+			"%s visible bolt and World footprint travel together at %.1f px" % [_world.name, distance])
+		await _ticks(23)
+		_check(slime.health.current == 20,
+			"%s Arcane Bolt deals 10 along the north wall at %.1f px" % [_world.name, distance])
+		if distance < 17.0:
+			_hero.basic_attack.set_physics_process(false)
+			_hero.basic_attack.launch_bonus_bolt(_hero.global_position, slime, _hero.abilities.bolt, 5)
+			await _ticks(26)
+			_check(slime.health.current == 15, "%s Echo follows the same clear path" % _world.name)
+
+	await _prepare_arena(scene, &"lumi")
+	var north := (_world.get_node("World/ArenaBounds/North") as Node2D).global_position.y
+	_hero.global_position = Vector2(-60.0, north + 16.1)
+	var slime := _edge_slime(north)
+	await _ticks(8)
+	var flying := 0
+	for thorn: Projectile in get_nodes_in_group(&"thorn_projectiles"):
+		if _flying_inside(thorn, north):
+			flying += 1
+	_check(flying == 2, "%s only the outward thorn stops at the north wall" % _world.name)
+	await _ticks(34)
+	_check(slime.health.current == 22, "%s central thorn hits along the wall" % _world.name)
+
+
+func _flying_inside(shot: Projectile, north: float) -> bool:
+	if shot == null or shot.velocity.is_zero_approx():
+		return false
+	var footprint := shot.get_node("CollisionShape2D") as CollisionShape2D
+	var core := shot.to_global(shot._core_pose().origin)
+	return core.is_equal_approx(footprint.global_position) and core.y - footprint.shape.radius > north
+
+
+func _edge_slime(north: float) -> Actor:
+	var slime := SLIME.instantiate() as Actor
+	_hero.get_parent().add_child(slime)
+	slime.global_position = _hero.global_position + Vector2(155, 0)
+	slime.global_position.y = maxf(slime.global_position.y, north + 19.1)
+	slime.set_physics_process(false)
+	return slime
+
+
+func _check_blade_approaches(scene: PackedScene) -> void:
+	for index in 8:
+		await _prepare_arena(scene, &"bram")
+		# Move the fixture away from the cavern's western rock so every approach starts clear.
+		_hero.position = Vector2(0, 125)
+		var direction := Vector2.from_angle(index * TAU / 8.0)
+		var enemy := (SLIME if scene == GROVE else MITE).instantiate() as Actor
+		enemy.target = _hero
+		enemy.position = _hero.position + direction * 220.0
+		_hero.get_parent().add_child(enemy)
+		var initial := enemy.health.current
+		for frame in 420:
+			await physics_frame
+			if enemy.health.current < initial:
+				break
+		_check(enemy.health.current < initial,
+			"%s Bram strikes an approaching enemy from %s within seven seconds" % [_world.name, direction])
 
 
 func _check_m9_builds(hero: Character) -> void:

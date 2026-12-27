@@ -7,4 +7,5 @@
 script = ExtResource("1_hazard")
 
 [node name="Visual" type="Node2D" parent="."]
+z_index = -1
 script = ExtResource("2_visual")

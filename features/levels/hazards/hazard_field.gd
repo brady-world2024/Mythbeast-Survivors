@@ -63,12 +63,12 @@ func set_safe_bounds(bounds: Rect2) -> void:
 func stop() -> void:
 	set_physics_process(false)
 	_layout_pending = false
+	_clear_layout()
 	if is_instance_valid(_player) and is_instance_valid(_player.health):
 		if _player.health.depleted.is_connected(stop):
 			_player.health.depleted.disconnect(stop)
 	_player = null
 	_definitions.clear()
-	_clear_layout()
 
 
 func _physics_process(delta: float) -> void:
@@ -80,6 +80,8 @@ func _physics_process(delta: float) -> void:
 		_rebuild_layout()
 		return
 	var occupied := 0
+	var first := Vector3.ZERO
+	var second := Vector3.ZERO
 	for hazard in _hazards:
 		occupied += int(hazard.occupies_pulse_slot())
 	for hazard in _hazards:
@@ -88,6 +90,14 @@ func _physics_process(delta: float) -> void:
 		if _player == null:
 			return
 		occupied += int(hazard.occupies_pulse_slot()) - int(was_occupied)
+		if hazard.warning_contact().is_finite():
+			var center := hazard.global_position
+			var circle := Vector3(center.x, center.y, hazard.definition.radius)
+			if first.z == 0.0:
+				first = circle
+			else:
+				second = circle
+	_player.show_hazard_contact(first, second)
 
 
 func _queue_layout() -> void:
@@ -141,6 +151,8 @@ func _place_hazard(config: HazardDefinition, spot: Vector2) -> void:
 
 
 func _clear_layout() -> void:
+	if is_instance_valid(_player):
+		_player.show_hazard_contact(Vector3.ZERO, Vector3.ZERO)
 	for hazard in _hazards:
 		remove_child(hazard)
 		hazard.queue_free()

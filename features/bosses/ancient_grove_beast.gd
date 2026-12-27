@@ -344,12 +344,14 @@ func _draw_charge_warning() -> void:
 	var alpha := lerpf(0.48, 1.0, 1.0 - _state_time / definition.charge_windup)
 	# Show the active body pose along the route. The center guide is directional only.
 	var flip := Vector2(-1.0, 1.0) if _body.flip_h else Vector2.ONE
-	for step in [0.25, 0.5, 0.75, 1.0]:
+	for step in [0.5, 1.0]:
 		draw_set_transform(far * step + CHARGE_OFFSET, forward.x * CHARGE_TILT, CHARGE_SCALE * flip)
-		draw_texture_rect(_body.texture, _body.get_rect(), false, Color(CHARGE_TINT, alpha * 0.32))
+		draw_texture_rect(_body.texture, _body.get_rect(), false, Color(CHARGE_TINT, alpha * 0.18 * step))
 	draw_set_transform(Vector2.ZERO)
 	draw_line(Vector2.ZERO, far, WARNING_OUTLINE, 5.0, true)
 	draw_line(Vector2.ZERO, far, CHARGE_TINT, 2.5, true)
+	draw_line(far - perpendicular * 14.0, far + perpendicular * 14.0, WARNING_OUTLINE, 5.0, true)
+	draw_line(far - perpendicular * 14.0, far + perpendicular * 14.0, FACE_GLOW, 2.5, true)
 	for index in range(1, 7):
 		var middle := forward * (_charge_warning_length * index / 7.0)
 		var tip := middle + forward * 11.0

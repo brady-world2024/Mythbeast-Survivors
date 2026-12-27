@@ -96,6 +96,28 @@ func _check_touch(gate: bool) -> void:
 	else:
 		await _check_additional_touches(origin, pause_position)
 	await _check_touch_pause(origin, pause_position, gate)
+	await _check_swipe_reversal(origin)
+
+
+func _check_swipe_reversal(origin: Vector2) -> void:
+	var stick := _arena.get_node("%MovementStick")
+	_touch(0, origin, true)
+	_drag(0, origin + Vector2(180, 0))
+	_drag(0, origin + Vector2(60, 0))
+	await _ticks(2)
+	_check(_player.velocity.x < -180.0, "Pulling back one diameter reverses even after a long swipe")
+	_touch(0, origin, false)
+	var area := _arena.get_node("%HUD/%MovementArea") as Control
+	var edge := Vector2(area.get_global_rect().position.x + 2.0, area.get_global_rect().end.y - 2.0)
+	_touch(0, edge, true)
+	_check((stick.get("_ring_center") as Vector2).distance_to(edge) < 1.0, "The ring starts under the touch, even in a corner")
+	_drag(0, Vector2(1.0, edge.y))
+	await _ticks(2)
+	_check(_player.velocity.x < -180.0, "A swipe to the screen edge can reach full speed")
+	_touch(0, edge, false)
+	await _ticks(2)
+	_check(_player.velocity.is_zero_approx(), "Releasing a moved stick resets its direction")
+	_check(not _arena.find_child("MovementGuide", true, false).visible, "The movement hint yields the play area after steering")
 
 
 func _check_touch_release(pause_position: Vector2) -> void:
@@ -190,7 +212,8 @@ func _check_facing() -> void:
 	await _ticks(3)
 	_check(body.texture.resource_path.ends_with("grove_hero_side.svg") and not body.flip_h, "Right uses the right-facing side portrait")
 
-	_drag(0, origin + Vector2(69, 70))
+	# The base follows the first 30 pixels of overtravel.
+	_drag(0, origin + Vector2(30, 0) + Vector2(69, 70))
 	await _ticks(3)
 	_check(body.texture.resource_path.ends_with("grove_hero_side.svg"), "A small change around 45 degrees keeps the previous axis")
 	_drag(0, origin + Vector2(0, -90))
@@ -260,6 +283,7 @@ func _check_resize(wide: Rect2, portrait: Rect2, radius: float) -> void:
 
 
 func _check_meadow_cover() -> void:
+	_player.position = Vector2.ZERO
 	root.size = Vector2i(432, 1280)
 	await _ticks(4)
 	var view := _arena.get_canvas_transform().affine_inverse() * root.get_visible_rect()
@@ -269,6 +293,7 @@ func _check_meadow_cover() -> void:
 
 
 func _check_viewport(window_size: Vector2i, radius: float, gate: bool) -> Rect2:
+	_player.position = Vector2.ZERO
 	root.size = window_size
 	await _ticks(4)
 	var view := _arena.get_canvas_transform().affine_inverse() * root.get_visible_rect()
@@ -306,6 +331,12 @@ func _approach_wall(keycode: Key, from: Vector2, expected: Vector2) -> void:
 	_key(keycode, false)
 	_check(_player.position.distance_to(expected) < 0.7,
 		"Movement reaches the rendered %s edge at %s" % [OS.get_keycode_string(keycode), root.size])
+	var art := _arena.get_canvas_transform() * Silhouette.bounds(_player)
+	var safe := _arena.get_node("%HUD/%MovementArea") as Control
+	_check(safe.get_global_rect().encloses(art),
+		"The whole hero stays clear of the HUD at the %s edge at %s" % [OS.get_keycode_string(keycode), root.size])
+	_check(_arena.call("_spawn_bounds") == _arena.get_node("%WaveSpawner").get("_spawn_bounds"),
+		"Following the player keeps the same field and spawn boundaries")
 
 
 func _key(keycode: Key, down: bool) -> void:

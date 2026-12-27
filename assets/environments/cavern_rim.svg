@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="144" viewBox="0 0 360 144">
+  <title>Crystal Caverns outer wall</title>
+  <defs>
+    <linearGradient id="rock" x2="0" y2="1">
+      <stop stop-color="#293252"/><stop offset="1" stop-color="#566991"/>
+    </linearGradient>
+    <linearGradient id="quartz" x2=".1" y2="1">
+      <stop stop-color="#9686c9"/><stop offset="1" stop-color="#b5edeb"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#rock)" d="M0 0H360V135H0Z"/>
+  <g stroke="#37476b" stroke-width="3" stroke-linejoin="round">
+    <path fill="#40547a" d="M0 84L34 89 55 67 143 40 168 73 225 61 283 71 317 100 360 84V130H0Z"/>
+    <path fill="#62799c" d="M-2 90L52 92 78 110 51 141 14 139-2 131M362 90H331L305 102 318 135 346 138 362 131"/>
+    <path fill="#566f94" d="M54 132L63 81 122 63 139 97 122 126 88 142Z"/>
+    <path fill="#506187" d="M113 107L165 69 211 79 232 115 200 140 132 133Z"/>
+    <path fill="#64769c" d="M206 129L230 89 284 74 311 86 328 120 294 141 260 135 232 139Z"/>
+  </g>
+  <path fill="#8fa6bf" d="M7 113L51 124 62 115 50 137 17 135ZM61 129L99 131 118 119 89 139ZM134 130L185 123 212 124 198 137ZM226 133L248 119 292 128 321 119 294 138 262 131Z"/>
+  <path fill="url(#quartz)" stroke="#40486f" stroke-width="3" d="M146 99L135 72 139 62 151 65 169 105 176 52 196 28 207 55 191 107 210 80 225 76 221 94 199 119 166 124Z"/>
+  <path fill="#d4f6ed" d="M181 53L195 37 186 94 177 110ZM141 68L148 70 156 95Z"/>
+  <path fill="#8597c4" d="M200 42L204 55 193 89 194 63ZM200 110L213 86 220 83 216 94Z"/>
+  <path fill="#c6e8ef" d="M115 47L118 54 125 56 118 58 115 65 113 58 106 56 113 54ZM252 73L254 77 258 79 254 80 252 85 251 80 246 79 251 77Z"/>
+</svg>

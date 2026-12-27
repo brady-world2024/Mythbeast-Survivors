@@ -39,7 +39,7 @@ func roll(player: Player, rng: RandomNumberGenerator, count: int = 3) -> Array[D
 		cards.append({
 			"id": ABILITY_BOOST, "name": tr(English.ABILITY_BOOST), "icon": ability.icon,
 			"description": tr(English.BOOST_ABILITY_FORMAT) % [tr(ability.display_name), rank, ability.max_rank],
-			"detail": ability.describe_rank(rank), "ability_id": ability.id, "rank": rank,
+			"detail": ability.describe_upgrade(rank), "ability_id": ability.id, "rank": rank,
 		})
 	if _can_heal(player):
 		cards.append({

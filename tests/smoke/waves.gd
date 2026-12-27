@@ -102,6 +102,13 @@ func _check_placement() -> void:
 	_check(_spawned.is_empty() and _spawner.active_count() == 0, "Blocked placement leaves the active count unchanged")
 
 	_spawner.start(_hero, _world, LEVEL.arena_bounds)
+	var rolls := RandomNumberGenerator.new()
+	rolls.seed = _spawner.spawn_seed
+	var independent := true
+	for index in 6:
+		_spawner._find_spawn_position(26.0)
+		independent = independent and _spawner._random.state == rolls.state
+	_check(independent, "Screen-dependent placement retries do not consume enemy selection rolls")
 	await _ticks(120)
 	var safely_placed := true
 	var scaled_without_mutation := true

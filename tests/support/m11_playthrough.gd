@@ -410,7 +410,7 @@ func _lose_and_retry_hard(hazards: Node) -> bool:
 	var lost: Dictionary = service.character_record(&"aster", CAVERNS, HARD)
 	_check(not lost.is_empty() and lost.get("clears", -1) == 0 and service.can_start(CAVERNS, HARD),
 		"The Hard defeat records the attempt and keeps the difficulty unlocked")
-	await _verify_result_message("GameOverMessage", "Crystal Caverns", "Aster · Hard")
+	await _verify_result_message("GameOverMessage", "Crystal Caverns", "Aster · Hard\nDefeated by Resonance Crystal")
 	await _snap("17a-caverns-hard-defeat")
 	var old_run := _arena
 	var previous_run_id: int = _arena.get("run_id")
@@ -468,8 +468,7 @@ func _bind(stage: StringName, character: StringName, difficulty: StringName) -> 
 			"Starts %s as %s on %s" % [stage, character, difficulty]):
 		return false
 	_spawner = _arena.get_node("%WaveSpawner")
-	var random: RandomNumberGenerator = _spawner.get("_random")
-	random.seed = 1117
+	_spawner.call("seed_spawns", 1117)
 	var upgrade_random: RandomNumberGenerator = _arena.get("_upgrade_random")
 	upgrade_random.seed = 1118
 	return true

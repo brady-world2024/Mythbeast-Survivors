@@ -54,13 +54,16 @@ func _draw() -> void:
 
 
 func _draw_warning(radius: float, progress: float) -> void:
-	draw_circle(Vector2.ZERO, radius, Color(0.75, 0.52, 0.91, 0.17 + progress * 0.12))
+	var contact := _hazard.warning_contact()
+	var tint := Color("#f57e67") if contact.is_finite() else Color("#bc87e8")
+	draw_circle(Vector2.ZERO, radius, Color(tint, 0.13 + progress * 0.10))
 	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color("#422056e8"), 5.5, true)
 	for index in 12:
 		var angle := index * TAU / 12.0
 		draw_arc(Vector2.ZERO, radius, angle, angle + 0.27, 5, DANGER, 2.5, true)
-	var charge_radius := radius * lerpf(0.22, 0.95, progress)
-	draw_arc(Vector2.ZERO, charge_radius, 0.0, TAU, 42, Color(EDGE, 0.8), 1.5, true)
+	var angle := -PI * 0.5 + TAU * progress
+	draw_arc(Vector2.ZERO, radius, -PI * 0.5, angle, 72, EDGE, 3.5, true)
+	draw_circle(Vector2.from_angle(angle) * radius, 4.0, EDGE)
 
 
 func _draw_pulse(radius: float, progress: float) -> void:

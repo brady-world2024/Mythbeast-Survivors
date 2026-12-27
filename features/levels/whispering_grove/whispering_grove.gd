@@ -9,6 +9,9 @@ enum RunState { PLAYING, PAUSED, CHOOSING_UPGRADE, ENDED, CHOOSING_TREASURE, CHO
 enum TreasureSource { CHEST, CACHE, TRIAL }
 
 const English = preload("res://data/localization/english.gd")
+const ArenaCamera = preload("res://features/levels/arena_camera.gd")
+const ArenaBorder = preload("res://features/levels/arena_border.gd")
+const Silhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
 const EvolutionDefinition = preload("res://data/definitions/evolution_definition.gd")
 const BasicAttack = preload("res://features/combat/basic_attack.gd")
 const BossActor = preload("res://features/bosses/boss_actor.gd")
@@ -62,8 +65,8 @@ const BOSS_ENTRY_FRACTIONS := [Vector2(0.50, 0.24), Vector2(0.24, 0.28), Vector2
 @onready var _hud: GroveHud = %HUD
 @onready var _movement_area: Control = _hud.get_node("%MovementArea")
 @onready var _feedback: CombatFeedback = %CombatFeedback
-@onready var _camera: Camera2D = $World/Camera2D
-@onready var _walls: StaticBody2D = $World/ArenaBounds
+@onready var _camera: ArenaCamera = $World/Camera2D
+@onready var _walls: ArenaBorder = $World/ArenaBounds
 @onready var _stick: FloatingStick = %MovementStick
 @onready var _pause_overlay: Control = %PauseOverlay
 @onready var _pause_panel: Control = %PausePanel
@@ -124,15 +127,17 @@ func music_mood() -> StringName:
 
 func _ready() -> void:
 	_feedback.camera = _camera
-	_feedback.bind_hud(_hud)
+	_feedback.bind_hud(_hud, _player)
 	_treasure_rewards = TreasureRewards.new(treasure_reward_rules, _treasure_essence_capacity)
 	_spawner.difficulty = _difficulty
+	_spawner.play_area = _movement_area
 	%Player.position = definition.player_start
 	if definition.environment_scene != null:
 		var environment := definition.environment_scene.instantiate()
 		%Environment.add_child(environment)
 		_environment = environment as Node2D
 	_sync_field_bounds()
+	_camera.follow(_player, _movement_area)
 	_hud.set_level_name(definition.display_name)
 	_spawner.minimum_spawn_distance = definition.minimum_spawn_distance
 	_spawner.spawned.connect(_track_enemy_reward)
@@ -204,6 +209,8 @@ func _physics_process(delta: float) -> void:
 	if direction.is_zero_approx():
 		direction = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	_player.move_direction = direction
+	if not direction.is_zero_approx():
+		_hud.dismiss_guide()
 	_timeline.advance(delta)
 	_update_clock()
 	if _timeline.phase == RunTimeline.Phase.SURVIVAL:
@@ -244,12 +251,30 @@ func _notification(what: int) -> void:
 func _set_paused(value: bool) -> void:
 	if value and _state == RunState.PLAYING:
 		_state = RunState.PAUSED
+		%RunLoadout.text = _loadout_summary()
 		_pause_overlay.show()
 		_set_world_paused(true, _resume)
 	elif not value and _state == RunState.PAUSED:
 		_state = RunState.PLAYING
 		_pause_overlay.hide()
 		_present_next_selection()
+
+
+func _loadout_summary() -> String:
+	var abilities := _player.abilities
+	var lines := PackedStringArray([tr(English.SKILL_SLOTS) % [abilities.owned_count(), abilities.base_ability_capacity]])
+	for ability in abilities.catalog:
+		if ability != null and abilities.rank_of(ability.id) > 0:
+			lines.append("%s  %d/%d" % [tr(ability.display_name), abilities.rank_of(ability.id), ability.max_rank])
+	for evolution in abilities.evolution_catalog:
+		if evolution != null and abilities.has_evolution(evolution.id):
+			lines.append(tr(evolution.display_name))
+	var effects := _player.event_effects
+	if effects.swift_remaining > 0.0:
+		lines.append("%s  %ds" % [tr(English.SWIFT_WINDS), ceili(effects.swift_remaining)])
+	if effects.spirit_remaining > 0.0:
+		lines.append("%s  %ds" % [tr(English.FRIENDLY_SPIRIT), ceili(effects.spirit_remaining)])
+	return "\n".join(lines)
 
 
 func _set_world_paused(value: bool, focus_target: Control = null) -> void:
@@ -342,6 +367,12 @@ func _apply_wave(index: int) -> void:
 
 
 func _update_clock() -> void:
+	if _timeline.phase == RunTimeline.Phase.BOSS_FIGHT or _timeline.boss_elapsed > 0.0:
+		var seconds := floori(_timeline.boss_elapsed + RunTimeline.EPSILON)
+		if _clock_second != seconds:
+			_clock_second = seconds
+			_hud.set_boss_clock(seconds)
+		return
 	var next := floori(_timeline.elapsed + RunTimeline.EPSILON)
 	if next == _clock_second:
 		return
@@ -378,7 +409,7 @@ func _continue_boss_intro(delta: float) -> void:
 			push_error("The configured boss scene must use BossActor.")
 			_show_game_over()
 			return
-		var location := _boss_spawn_position(boss.spawn_radius)
+		var location := _boss_spawn_position(boss)
 		if not location.is_finite():
 			_placement_retry = 0.4
 			boss.free()
@@ -404,8 +435,19 @@ func _continue_boss_intro(delta: float) -> void:
 	_boss.start(_player)
 
 
-func _boss_spawn_position(radius: float) -> Vector2:
-	var bounds := _spawn_bounds().grow(-(radius + 4.0))
+func _boss_spawn_position(boss: BossActor) -> Vector2:
+	var radius := boss.spawn_radius
+	var body := boss.get_node("Visual/Body") as Sprite2D
+	var visual := body.get_parent() as Node2D
+	var art := visual.transform * body.transform * body.get_rect()
+	# Reserve the taller of the warning and combat banners before either is displayed.
+	var area := _movement_area.get_global_rect().grow_individual(-8.0, -100.0, -8.0, -8.0)
+	var visible := _camera.world_rect(area)
+	var bounds := _spawn_bounds().grow(-(radius + 4.0)).intersection(
+		Rect2(visible.position - art.position, visible.size - art.size))
+	if not bounds.has_area():
+		return Vector2.INF
+	var hero := Silhouette.bounds(_player).grow(12.0)
 	var space := get_world_2d().direct_space_state
 	var footprint := CircleShape2D.new()
 	footprint.radius = radius
@@ -417,7 +459,7 @@ func _boss_spawn_position(radius: float) -> Vector2:
 	for fraction: Vector2 in BOSS_ENTRY_FRACTIONS:
 		var candidate := bounds.position + bounds.size * fraction
 		query.transform = Transform2D(0.0, candidate)
-		if not space.intersect_shape(query, 1).is_empty():
+		if hero.intersects(Rect2(candidate + art.position, art.size)) or not space.intersect_shape(query, 1).is_empty():
 			continue
 		var distance := candidate.distance_squared_to(_player.global_position)
 		if distance >= 125.0 * 125.0:
@@ -454,6 +496,23 @@ func _track_enemy_reward(enemy: EnemyActor) -> void:
 
 func _on_player_hit(result: DamageResult) -> void:
 	_feedback.resolved_hit(result, _player, true, null, false, _timeline.phase == RunTimeline.Phase.BOSS_FIGHT)
+	if result.lethal:
+		var cause := _damage_source(result.context)
+		if not cause.is_empty():
+			%GameOverMessage.text += "\n" + tr(English.FINAL_HIT) % cause
+
+
+func _damage_source(context: Dictionary) -> String:
+	var id := int(context.get("source_id", 0))
+	var source := instance_from_id(id) if is_instance_id_valid(id) else null
+	if source is EnemyActor:
+		return tr(source.elite.display_name if source.elite != null else source.definition.display_name)
+	if source is BossActor:
+		return tr(source.definition.display_name)
+	match context.get("category"):
+		&"hazard": return tr(English.RESONANCE_CRYSTAL)
+		&"projectile": return tr(English.CRYSTAL_SHARD)
+	return ""
 
 
 func _on_player_healed(amount: int) -> void:
@@ -604,12 +663,31 @@ func _offer_next_upgrade() -> bool:
 			"rank": next_rank,
 			"max_rank": ability.max_rank,
 			"icon": ability.icon,
-			"detail": tr(evolution.recipe_caption) if evolution != null else ability.describe_rank(next_rank),
+			"detail": tr(evolution.recipe_caption) if evolution != null else
+				ability.describe_upgrade(next_rank) + _evolution_hint(ability.id, next_rank),
 			"badge": tr(English.EVOLUTION_BADGE) if evolution != null else "",
 		})
+	_picker.set_copy(English.UPGRADE_HEADING, tr(English.CHOOSE_SKILL) % [
+		_player.abilities.owned_count(), _player.abilities.base_ability_capacity])
 	_present_picker(_picker, cards, RunState.CHOOSING_UPGRADE)
 	Feedback.sound(self, &"level_up")
 	return true
+
+
+func _evolution_hint(id: StringName, next_rank: int) -> String:
+	var abilities := _player.abilities
+	for evolution in abilities.evolution_catalog:
+		if evolution == null or not evolution.available or abilities.has_evolution(evolution.id) \
+				or evolution.prerequisites.get(id, 0) != next_rank:
+			continue
+		for partner in evolution.prerequisites:
+			if partner == id or abilities.rank_of(partner) >= evolution.prerequisites[partner]:
+				continue
+			var other := abilities.definition_for(partner)
+			if other != null and abilities.can_upgrade(partner):
+				return "\n" + tr(English.NEXT_RECIPE) % [tr(evolution.display_name),
+					tr(other.display_name), evolution.prerequisites[partner]]
+	return ""
 
 
 func _present_picker(picker: UpgradePicker, cards: Array[Dictionary], state: RunState) -> void:
@@ -793,9 +871,9 @@ func _on_viewport_size_changed() -> void:
 
 
 func _sync_field_bounds() -> void:
-	# Use the centered camera before its cosmetic shake offset so walls stay fixed during combat.
+	# Viewport expansion changes the field. Following the hero and screen shake never do.
 	var view_size := get_viewport_rect().size / _camera.zoom
-	var bounds := Rect2(_camera.global_position - view_size * 0.5, view_size)
+	var bounds := Rect2(-view_size * 0.5, view_size)
 	if not bounds.has_area():
 		bounds = definition.arena_bounds
 	if bounds.is_equal_approx(_field_bounds):
@@ -803,12 +881,7 @@ func _sync_field_bounds() -> void:
 
 	var shrank := _field_bounds.has_area() and not bounds.encloses(_field_bounds)
 	_field_bounds = bounds
-	var top_left := _walls.to_local(bounds.position)
-	var bottom_right := _walls.to_local(bounds.end)
-	_walls.get_node("West").position.x = top_left.x
-	_walls.get_node("East").position.x = bottom_right.x
-	_walls.get_node("North").position.y = top_left.y
-	_walls.get_node("South").position.y = bottom_right.y
+	_walls.set_field(_walls.global_transform.affine_inverse() * bounds, definition.world_id == &"caverns")
 	_spawner.set_spawn_bounds(bounds)
 	if is_instance_valid(_boss):
 		_boss.configure_arena(bounds)
@@ -816,6 +889,7 @@ func _sync_field_bounds() -> void:
 		_environment.call(&"cover_view", bounds)
 	if shrank:
 		_retain_field_contents(bounds)
+	_camera.refresh()
 	_update_hazard_bounds()
 
 
@@ -857,12 +931,10 @@ func _chest_drop_bounds() -> Rect2:
 	var play_area := _movement_area.get_global_rect()
 	if not play_area.has_area():
 		return bounds
-	var view_top := _field_bounds.position.y
-	var top := maxf(bounds.position.y, view_top + play_area.position.y / _camera.zoom.y + TreasureChest.TOP_CLEARANCE)
-	var bottom := minf(bounds.end.y, view_top + play_area.end.y / _camera.zoom.y - TreasureChest.FOOTPRINT)
-	if bottom <= top:
-		return bounds
-	return Rect2(bounds.position.x, top, bounds.size.x, bottom - top)
+	var visible := _camera.world_rect(play_area).grow_individual(-TreasureChest.FOOTPRINT,
+		-TreasureChest.TOP_CLEARANCE, -TreasureChest.FOOTPRINT, -TreasureChest.FOOTPRINT)
+	var safe := bounds.intersection(visible)
+	return safe if safe.has_area() else bounds
 
 
 func _retain_chests() -> void:

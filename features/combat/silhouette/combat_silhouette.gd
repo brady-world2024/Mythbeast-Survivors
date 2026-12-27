@@ -10,6 +10,7 @@ const STEP_KEY := &"combat_silhouette_step"
 const POSE_KEY := &"combat_silhouette_pose"
 const SKIN := 0.0001
 const MAX_SLIDES := 3
+const MAX_TURN_SEGMENTS := 6
 
 static var _masks: Dictionary[String, AlphaMask] = {}
 
@@ -290,56 +291,139 @@ static func move_actor(actor: CharacterBody2D, delta: float, requested_motion :=
 	var remaining := requested
 	var segments: Array[Dictionary] = []
 	var elapsed_fraction := 0.0
+	var segment_end := 1.0
+	var steering := allow_slide and actor.is_in_group(&"player_hurtboxes")
+	var segment_limit := MAX_TURN_SEGMENTS if steering else MAX_SLIDES
 	var candidates: Dictionary[Node2D, Dictionary] = {}
-	for iteration in MAX_SLIDES if allow_slide else 1:
+	for iteration in segment_limit if allow_slide else 1:
 		if remaining.length_squared() < SKIN * SKIN:
 			break
 		if iteration == 0:
+			# Every slide, including a turn around a texel edge, shares this travel budget.
+			var reach := bounds(actor).grow(requested.length() + SKIN)
 			for node: Node2D in actor.get_tree().get_nodes_in_group(BODY_GROUP):
 				if node != actor:
-					var current := pose(node)
-					if not current.is_empty():
+					var current := _nearby_pose(node, reach)
+					if not current.is_empty() and reach.intersects(current.bounds, true):
 						candidates[node] = current
 		var hit := _first_block(actor, remaining, candidates)
 		if hit.is_empty():
 			actor.global_position += remaining
-			segments.append({"end": 1.0, "travel": remaining})
+			segments.append({"end": segment_end, "travel": remaining})
+			if segment_end < 1.0:
+				elapsed_fraction = segment_end
+				segment_end = 1.0
+				remaining = requested * (1.0 - elapsed_fraction)
+				continue
 			break
 		if first.is_empty():
 			first = hit
-		var safe: Vector2 = hit.travel
-		actor.global_position += safe
-		var end_time := lerpf(elapsed_fraction, 1.0, hit.fraction)
+		var safe := _advance_to_contact(actor, hit, candidates)
+		var end_time := lerpf(elapsed_fraction, segment_end, hit.fraction)
 		if end_time > elapsed_fraction or not safe.is_zero_approx():
 			segments.append({"end": end_time, "travel": safe})
 		elapsed_fraction = end_time
-		var leftover := remaining - safe
+		var leftover := remaining * (1.0 - float(hit.fraction))
 		var normal: Vector2 = hit.normal
-		if not allow_slide or normal.is_zero_approx():
+		if not allow_slide or normal.is_zero_approx() or segment_end < 1.0:
 			break
 		var slide := leftover.slide(normal)
+		if steering and not hit.wall and iteration < segment_limit - 1:
+			var budget := requested.length() * (1.0 - elapsed_fraction)
+			var step := _edge_step(actor, hit, candidates[hit.actor], requested, budget)
+			if not step.is_zero_approx():
+				remaining = step
+				segment_end = minf(1.0, elapsed_fraction + step.length() / requested.length())
+				continue
 		if slide.is_equal_approx(remaining):
 			break
-		remaining = slide
+		# A tangent rounded inward on the next transform would become a starting overlap.
+		remaining = (slide + normal * SKIN).limit_length(slide.length()) if not hit.wall else slide
 	var travel := actor.global_position - from
 	actor.set_meta(STEP_KEY, {"frame": Engine.get_physics_frames(), "travel": travel, "segments": segments})
 	first["travel"] = travel
 	return first
 
 
+static func _nearby_pose(actor: Node2D, reach: Rect2) -> Dictionary:
+	# Reject distant bodies using the entire displayed frame, including transparent space.
+	var art := actor.get_meta(ART_KEY) as Sprite2D
+	if art != null and not reach.intersects(art.global_transform * art.get_rect(), true):
+		return {}
+	return pose(actor)
+
+
+static func _advance_to_contact(actor: CharacterBody2D, hit: Dictionary,
+		candidates: Dictionary[Node2D, Dictionary]) -> Vector2:
+	var travel: Vector2 = hit.travel
+	if travel.is_zero_approx():
+		return Vector2.ZERO
+	var origin := actor.global_position
+	actor.global_position += travel
+	if not hit.wall:
+		var a := pose(actor)
+		var b: Dictionary = candidates[hit.actor]
+		# Rounding the world transform can put a just-touching pose inside the other mask.
+		# Shorten only that segment, retaining its exact sweep witness for contact attacks.
+		if Geometry.intersects(a.mask, a.transform, b.mask, b.transform):
+			var into := absf(travel.dot(hit.normal))
+			var scale := maxf(0.0, 1.0 - SKIN / maxf(into, SKIN))
+			travel *= scale
+			actor.global_position = origin + travel
+	return travel
+
+
+static func _edge_step(actor: CharacterBody2D, hit: Dictionary, other: Dictionary,
+		requested: Vector2, budget: float) -> Vector2:
+	var away := actor.global_position - (hit.actor as Node2D).global_position
+	# Keep a head-on collision solid. Only steer sideways input past a steep local edge.
+	if away.dot(requested) <= -absf(away.cross(requested)):
+		return Vector2.ZERO
+	var normal: Vector2 = hit.normal
+	var axis := normal
+	if hit.starting_overlap:
+		if normal.dot(away) <= 0.0:
+			return Vector2.ZERO
+	else:
+		if absf(requested.dot(normal)) <= absf(requested.cross(normal)):
+			return Vector2.ZERO
+		axis = normal.orthogonal()
+		if axis.dot(away) < 0.0:
+			axis = -axis
+	var a: Transform2D = pose(actor).transform
+	var b: Transform2D = other.transform
+	var first: Rect2 = hit.cell_a
+	var second: Rect2 = hit.cell_b
+	# Project both actual contact rectangles onto the escape axis. Sweep the distance
+	# to the far edge first, then spend any time left moving in the requested direction.
+	var distance := axis.dot(b * second.get_center() - a * first.get_center()) \
+		+ _radius(first, a, axis) + _radius(second, b, axis)
+	# A series of adjacent steps would otherwise consume the entire slide count.
+	# Share the remaining frame equally between lateral and forward travel in that case.
+	if not hit.starting_overlap:
+		distance = maxf(distance, budget * 0.5)
+	return (axis * maxf(distance + SKIN, 0.0) + normal * SKIN).limit_length(budget)
+
+
+static func _radius(rect: Rect2, transform: Transform2D, axis: Vector2) -> float:
+	return 0.5 * (absf(axis.dot(transform.x)) * rect.size.x + absf(axis.dot(transform.y)) * rect.size.y)
+
+
 static func _first_block(actor: CharacterBody2D, motion: Vector2, candidates: Dictionary[Node2D, Dictionary]) -> Dictionary:
 	var first: Dictionary = {}
 	var wall := actor.move_and_collide(motion, true, SKIN)
 	var limit := 1.0
+	var remaining := motion
 	if wall != null:
-		limit = clampf(wall.get_travel().dot(motion) / motion.length_squared(), 0.0, 1.0)
+		# Native recovery can move off the requested line. Sweep the actual bounded path.
+		remaining = wall.get_travel().limit_length(motion.length())
+		limit = minf(1.0, remaining.length() / motion.length())
 		first = {"actor": null, "position": wall.get_position(), "fraction": limit,
-			"normal": wall.get_normal(), "wall": true, "travel": wall.get_travel()}
+			"normal": wall.get_normal(), "wall": true, "travel": remaining}
 	var a := pose(actor)
 	if a.is_empty() or limit <= 0.0:
 		return first
 	var origin_bounds: Rect2 = a.bounds
-	var remaining := motion * limit
 	var path := _swept_bounds(origin_bounds, remaining)
 	for target: Node2D in candidates:
 		var b: Dictionary = candidates[target]
@@ -359,9 +443,12 @@ static func _first_block(actor: CharacterBody2D, motion: Vector2, candidates: Di
 		if not first.is_empty() and relative_fraction >= 1.0:
 			continue
 		limit *= relative_fraction
-		remaining = motion * limit
-		first = {"actor": target, "position": hit.position, "fraction": limit,
-			"normal": hit.normal, "wall": false, "travel": remaining}
+		remaining *= relative_fraction
+		first = hit
+		first.actor = target
+		first.fraction = limit
+		first.wall = false
+		first.travel = remaining
 		if limit <= 0.0:
 			# Any equally early contact will be considered again on the tangent segment.
 			break
@@ -385,24 +472,16 @@ static func retain_clear_pose(actor: Node2D, art: Sprite2D, old: Dictionary) -> 
 	var candidate := pose(actor)
 	if candidate.is_empty():
 		return
-	var previous: Dictionary = {}
-	var changed: Dictionary = {}
 	for other: Node2D in actor.get_tree().get_nodes_in_group(BODY_GROUP):
 		if other == actor:
 			continue
-		var target := pose(other)
+		var target := _nearby_pose(other, candidate.bounds)
 		if target.is_empty() or not (candidate.bounds as Rect2).intersects(target.bounds) \
 				or not Geometry.intersects(candidate.mask, candidate.transform, target.mask, target.transform):
 			continue
-		if changed.is_empty():
-			changed = capture_pose(art)
-			_restore_pose(art, old)
-			previous = pose(actor)
-			_restore_pose(art, changed)
-		if previous.is_empty() or not (previous.bounds as Rect2).intersects(target.bounds) \
-				or not Geometry.intersects(previous.mask, previous.transform, target.mask, target.transform):
-			_restore_pose(art, old)
-			return
+		# A pre-existing overlap must never authorize a deeper one on the next frame.
+		_restore_pose(art, old)
+		return
 
 
 static func _restore_pose(art: Sprite2D, saved: Dictionary) -> void:

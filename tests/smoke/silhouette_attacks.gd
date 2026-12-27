@@ -13,6 +13,7 @@ const Grove := preload("res://features/bosses/ancient_grove_beast.gd")
 const Prismheart := preload("res://features/bosses/prismheart_guardian.gd")
 const Hazard := preload("res://features/levels/hazards/timed_hazard.gd")
 const HazardDefinition := preload("res://data/definitions/hazard_definition.gd")
+const BLADE_CENTER := Vector2(70.0, -68.0)
 
 var _world: Node2D
 var _checks := 0
@@ -201,8 +202,8 @@ func _check_spirit_blade() -> void:
 	hero.abilities.apply_upgrade(&"spirit_blades")
 	var blades := hero.abilities.effect_for(&"spirit_blades")
 	blades.set_physics_process(false)
-	var transparent_gap := _spawn_dot(Vector2(70.0, 8.0))
-	var visible_blade := _spawn_dot(Vector2(70.0, -10.0))
+	var transparent_gap := _spawn_dot(BLADE_CENTER + Vector2(0, 18))
+	var visible_blade := _spawn_dot(BLADE_CENTER)
 	await physics_frame
 	await physics_frame
 	blades.set("_angle", 0.0)
@@ -223,8 +224,8 @@ func _check_blade_sweeps() -> void:
 	var hero := _make_hero()
 	hero.abilities.apply_upgrade(&"spirit_blades")
 	var blades := hero.abilities.effect_for(&"spirit_blades")
-	var arc_hit := _spawn_dot(Vector2(70.0, -10.0))
-	var orbit_proxy_miss := _spawn_dot(Vector2(79.0, -10.0))
+	var arc_hit := _spawn_dot(BLADE_CENTER)
+	var orbit_proxy_miss := _spawn_dot(BLADE_CENTER + Vector2(9, 0))
 	blades.set("_angle", -0.4)
 	blades.call("_refresh_sweep")
 	blades.call("_strike_contacts")
@@ -238,7 +239,7 @@ func _check_blade_sweeps() -> void:
 
 	arc_hit.free()
 	orbit_proxy_miss.free()
-	var crossing := _spawn_dot(Vector2(70.0, 30.0)) as CharacterBody2D
+	var crossing := _spawn_dot(BLADE_CENTER + Vector2(0, 40)) as CharacterBody2D
 	var motion := Silhouette.move_actor(crossing, 1.0 / 60.0, Vector2(0.0, -80.0), false)
 	blades.set("_angle", 0.0)
 	blades.call("_refresh_sweep")
@@ -248,7 +249,7 @@ func _check_blade_sweeps() -> void:
 	crossing.free()
 
 	# This path turns before passing the blade. Its start-to-finish chord would cross the art.
-	var sliding := _spawn_dot(Vector2(100.0, -50.0))
+	var sliding := _spawn_dot(BLADE_CENTER + Vector2(30, -40))
 	sliding.set_meta(&"combat_silhouette_step", {
 		"frame": Engine.get_physics_frames(), "travel": Vector2(60.0, -80.0),
 		"segments": [{"end": 0.5, "travel": Vector2(60.0, 0.0)},

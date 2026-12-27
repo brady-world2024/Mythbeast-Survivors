@@ -17,6 +17,7 @@ var _low_health_style: StyleBoxFlat
 var _health_seen := false
 var _low_health := false
 var _displayed_level := 0
+var _guide_dismissed := false
 
 
 func _ready() -> void:
@@ -33,6 +34,15 @@ func set_level_name(display_name: String) -> void:
 	%GroveName.text = tr(display_name)
 
 
+func dismiss_guide() -> void:
+	if _guide_dismissed:
+		return
+	_guide_dismissed = true
+	var fade := create_tween()
+	fade.tween_property(%MovementGuide, "modulate:a", 0.0, 0.2)
+	fade.tween_callback(%MovementGuide.hide)
+
+
 func set_wave(index: int, wave_count: int) -> void:
 	%WaveCaption.text = tr(English.FINAL_WAVE) if index == wave_count - 1 and wave_count > 1 else (
 		tr(English.WAVE_FORMAT) % (index + 1)
@@ -43,13 +53,19 @@ func set_clock(elapsed: int, duration: int) -> void:
 	%TimerCaption.text = tr(English.SURVIVAL_CLOCK) % [format_time(elapsed), format_time(duration)]
 
 
+func set_boss_clock(seconds: int) -> void:
+	%TimerCaption.text = tr(English.BOSS_CLOCK) % format_time(seconds)
+
+
 func show_boss_intro(display_name: String) -> void:
+	dismiss_guide()
 	%BossWarningName.text = tr(display_name)
 	%BossWarning.show()
 
 
 func show_boss(display_name: String, maximum: int, tint: Color = Color.TRANSPARENT) -> void:
 	%BossWarning.hide()
+	set_boss_clock(0)
 	%WaveCaption.text = tr(English.BOSS_BATTLE)
 	%BossName.text = tr(display_name)
 	%BossHealth.max_value = maximum

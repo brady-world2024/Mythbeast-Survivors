@@ -20,11 +20,15 @@ func _ready() -> void:
 func offer(event_name: String) -> void:
 	button.visible = not event_name.is_empty()
 	if button.visible:
+		if %EventNotice.text == tr(English.EVENT_DISCOVERY):
+			announce("")
 		button.text = tr(English.EVENT_ACTION) % tr(event_name)
 		button.accessibility_name = button.text
 
 
 func announce(message: String) -> void:
+	if button.visible and message == English.EVENT_DISCOVERY:
+		return
 	%EventNotice.text = tr(message)
 	%EventNotice.visible = not message.is_empty()
 	_notice_remaining = NOTICE_SECONDS

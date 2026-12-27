@@ -11,6 +11,7 @@ const EPSILON := 0.0001
 
 var phase := Phase.SURVIVAL
 var elapsed := 0.0
+var boss_elapsed := 0.0
 var wave_index := -1
 var intro_remaining := 0.0
 var enemies_defeated := 0
@@ -42,6 +43,8 @@ func advance(delta: float) -> void:
 		Phase.BOSS_INTRO:
 			if _boss_visible:
 				intro_remaining = move_toward(intro_remaining, 0.0, delta)
+		Phase.BOSS_FIGHT:
+			boss_elapsed += delta
 
 
 func mark_boss_visible() -> void:

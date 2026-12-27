@@ -2,6 +2,8 @@ extends SceneTree
 
 const PLAYER := preload("res://features/player/player.tscn")
 const SLIME := preload("res://features/enemies/forest_slime.tscn")
+const TimedHazard = preload("res://features/levels/hazards/timed_hazard.gd")
+const Player = preload("res://features/player/player.gd")
 const FIELD_PATH := "res://features/levels/hazards/hazard_field.gd"
 const CONFIG_PATH := "res://data/hazards/resonance_crystals.tres"
 const BOUNDS := Rect2(-480, -340, 960, 680)
@@ -29,6 +31,7 @@ func _run() -> void:
 				and _config.get("damage") == 8 and _config.get("recovery_duration") == 1.2,
 				"Caverns hazard radius, timing, and damage follow the authored M11 values")
 		await _test_damage()
+		await _test_warning_contact()
 		await _test_lifecycle()
 		await _test_safe_layout()
 	print("Hazard smoke: %d checks, %d failures" % [_checks, _failures])
@@ -59,6 +62,10 @@ func _test_damage() -> void:
 	await _advance_until(crystal, WARNING)
 	_check(crystal.get("state") == WARNING and health.current == 100, "The warning begins before damage")
 	player.position = crystal.position + Vector2(84.9, 0.0)
+	await _ticks(1)
+	var body := player.get("_body_art") as Sprite2D
+	_check(body.material is ShaderMaterial and crystal.get_node("Visual").z_index < 0,
+		"The live danger touches the hero's edge while the ring stays behind the face")
 	paused = true
 	await _ticks(32)
 	paused = false
@@ -73,12 +80,49 @@ func _test_damage() -> void:
 
 	player.position = crystal.position + Vector2(145.0, 0.0)
 	await _advance_until(crystal, WARNING)
+	await _ticks(2)
+	_check(body.material == null, "A clear hero has no lingering danger edge")
 	await _advance_until(crystal, RECOVERY)
 	_check(health.current == 92 and pulse_hits == [true, false],
 		"A second pulse repeats and a player with the full silhouette outside the ring remains safe")
 	field.free()
 	enemy.free()
 	player.free()
+
+
+func _test_warning_contact() -> void:
+	var player := _make_player() as Player
+	var clear_player := _make_player() as Player
+	clear_player.position = Vector2(-190, 0.0)
+	player.set_physics_process(false)
+	clear_player.set_physics_process(false)
+	var crystal := _config.hazard_scene.instantiate() as TimedHazard
+	crystal.configure(_config, 0.0)
+	root.add_child(crystal)
+	var random := RandomNumberGenerator.new()
+	crystal.advance(0.0, true, player, random)
+	player.move_direction = Vector2.DOWN
+	var step := 1.0 / 60.0
+	for frame in 53:
+		player._physics_process(step)
+		crystal.advance(step, true, player, random)
+	var feet_are_clear := player.global_position.y > crystal.definition.radius
+	_check(crystal.state == WARNING and feet_are_clear and player.health.current == 100,
+		"Moving down at full speed from the center clears the feet before the pulse")
+	if _check(crystal.has_method(&"warning_contact"), "The warning exposes the current exact visible contact"):
+		var contact: Vector2 = crystal.call("warning_contact")
+		_check(contact.is_finite() and contact.distance_to(crystal.position) < crystal.definition.radius,
+			"A hero's overlapping head keeps the danger accent active after the feet are clear")
+		crystal.advance(0.0, true, clear_player, random)
+		contact = crystal.call("warning_contact")
+		_check(not contact.is_finite(), "Clearing the actual silhouette removes the danger accent")
+	player._physics_process(step)
+	crystal.advance(step + 0.0001, true, player, random)
+	_check(crystal.state == RECOVERY and player.health.current == 92,
+		"The authored pulse still hits the visible overlapping head exactly once")
+	crystal.free()
+	player.free()
+	clear_player.free()
 
 
 func _test_lifecycle() -> void:

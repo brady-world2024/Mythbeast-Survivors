@@ -86,6 +86,9 @@ func receive_damage(amount: int, context: Dictionary = {}) -> bool:
 	if amount <= 0 or not health.is_alive():
 		health.reject_damage(amount, &"dead" if not health.is_alive() else &"no_damage", context)
 		return false
+	if context.get("contact_confirmed", true) == false:
+		health.reject_damage(amount, &"miss", context)
+		return false
 	if _invulnerability_remaining > 0.0:
 		health.reject_damage(amount, &"invulnerable", context)
 		return false
@@ -96,7 +99,18 @@ func receive_damage(amount: int, context: Dictionary = {}) -> bool:
 	hit["requested_damage"] = amount
 	if damage > 0:
 		_invulnerability_remaining = definition.damage_invulnerability
+		_update_protection()
 	return health.damage(damage, hit).accepted
+
+
+func _update_protection() -> void:
+	if _visual.has_method(&"set_protection"):
+		_visual.call(&"set_protection", _invulnerability_remaining / maxf(definition.damage_invulnerability, 0.001))
+
+
+func show_hazard_contact(first: Vector3, second: Vector3) -> void:
+	if is_instance_valid(_visual) and _visual.has_method(&"set_danger"):
+		_visual.call(&"set_danger", first, second)
 
 
 func effective_move_speed() -> float:
@@ -124,7 +138,9 @@ func play_result(victory: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if not health.is_alive():
 		return
-	_invulnerability_remaining = move_toward(_invulnerability_remaining, 0.0, delta)
+	if _invulnerability_remaining > 0.0:
+		_invulnerability_remaining = move_toward(_invulnerability_remaining, 0.0, delta)
+		_update_protection()
 	var direction := move_direction.limit_length()
 	var speed := effective_move_speed()
 	velocity = direction * speed

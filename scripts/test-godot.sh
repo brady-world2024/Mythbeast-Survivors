@@ -44,6 +44,7 @@ if (( gate_only )); then
     smoke_tests=(
         "$project_root/tests/smoke/foundation.gd"
         "$project_root/tests/smoke/movement.gd"
+        "$project_root/tests/smoke/arena_visibility.gd"
         "$project_root/tests/smoke/combat.gd"
         "$project_root/tests/smoke/progression.gd"
         "$project_root/tests/smoke/survival.gd"

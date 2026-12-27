@@ -117,7 +117,7 @@ func can_upgrade(id: StringName) -> bool:
 	if not definition.required_ability.is_empty() and rank_of(definition.required_ability) == 0:
 		return false
 	var rank := rank_of(id)
-	return rank < _max_rank(definition) and (rank > 0 or _owned_count() < base_ability_capacity)
+	return rank < _max_rank(definition) and (rank > 0 or owned_count() < base_ability_capacity)
 
 
 func apply_upgrade(id: StringName) -> bool:
@@ -438,7 +438,7 @@ func _show_wind() -> bool:
 	return not Comfort.reduced_effects and rank_of(SWIFT_STEPS) > 0
 
 
-func _owned_count() -> int:
+func owned_count() -> int:
 	var count := 0
 	for rank in _ranks.values():
 		if rank > 0:

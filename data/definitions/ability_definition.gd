@@ -29,3 +29,14 @@ func describe_rank(rank: int) -> String:
 	if rank == 1 and not unlock_detail.is_empty():
 		return tr(unlock_detail)
 	return tr(rank_detail_template).format(rank_values[rank - 1])
+
+
+func describe_upgrade(rank: int) -> String:
+	if rank <= 1 or rank > rank_values.size():
+		return describe_rank(rank)
+	var previous := rank_values[rank - 2]
+	var preview := rank_values[rank - 1].duplicate()
+	for key in preview:
+		if previous.has(key) and previous[key] != preview[key]:
+			preview[key] = "%s → %s" % [previous[key], preview[key]]
+	return tr(rank_detail_template).format(preview)

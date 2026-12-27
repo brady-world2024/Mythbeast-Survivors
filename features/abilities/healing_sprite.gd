@@ -1,7 +1,6 @@
 extends "res://features/abilities/ability_effect.gd"
 
 const Comfort = preload("res://features/presentation/comfort.gd")
-const Feedback = preload("res://features/presentation/feedback.gd")
 const OFFSET := Vector2(34, -39)
 const HEAL_GLOW_DURATION := 0.5
 
@@ -42,11 +41,8 @@ func _physics_process(delta: float) -> void:
 func _try_heal() -> void:
 	if health.current >= health.maximum:
 		return
-	var before := health.current
-	health.heal(roundi(value("heal")))
-	if health.current > before:
+	if health.heal(roundi(value("heal"))) > 0:
 		_heal_glow = HEAL_GLOW_DURATION
-		Feedback.sound(self, &"xp_pickup")
 
 
 func _draw() -> void:

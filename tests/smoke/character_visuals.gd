@@ -3,6 +3,7 @@ extends SceneTree
 const Roster = preload("res://data/character_roster.gd")
 const CharacterDefinition = preload("res://data/definitions/character_definition.gd")
 const Player = preload("res://features/player/player.gd")
+const Comfort = preload("res://features/presentation/comfort.gd")
 const PLAYER := preload("res://features/player/player.tscn")
 const SLIME := preload("res://features/enemies/forest_slime.tscn")
 
@@ -54,8 +55,21 @@ func _run() -> void:
 		_check(body.texture == character.portrait and not body.flip_h, "Down restores the front sprite")
 
 		await _check_attack_feedback(hero, visual, world, character)
-		hero.health.damage(2)
+		_check(not hero.receive_damage(2, {"contact_confirmed": false})
+			and hero._invulnerability_remaining == 0.0, "A missed attack never starts the invulnerability window")
+		hero.receive_damage(2)
 		_check(float(visual.get("_hit_remaining")) > 0.0, "Applied player damage starts the hit reaction")
+		_check(body.material is ShaderMaterial, "Accepted damage starts a body-aligned protection outline")
+		hero.set_physics_process(false)
+		hero._physics_process(0.2)
+		_check(body.material is ShaderMaterial and not hero.receive_damage(2),
+			"The outline persists after the damage flash and while damage is rejected")
+		Comfort.hit_flash = false
+		hero._physics_process(0.01)
+		_check(body.material == null and not hero.receive_damage(2), "Hit Flash settings hide the outline without removing protection")
+		Comfort.hit_flash = true
+		hero._physics_process(0.3)
+		_check(body.material == null and hero.receive_damage(2), "The outline expires with invulnerability")
 		hero.play_result(character.id != &"bram")
 		_check(expression.visible and expression.hframes == 2 and expression.frame == (0 if character.id == &"bram" else 1),
 			"%s selects the matching outcome expression" % character.display_name)

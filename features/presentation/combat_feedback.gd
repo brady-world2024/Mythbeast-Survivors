@@ -8,6 +8,8 @@ const Haptics = preload("res://features/presentation/combat_haptics.gd")
 const Vignette = preload("res://features/presentation/damage_vignette.gd")
 const Feedback = preload("res://features/presentation/feedback.gd")
 
+const Silhouette = preload("res://features/combat/silhouette/combat_silhouette.gd")
+const LABEL_SIZE := 21
 const LIFETIME := 0.55
 const MAX_ACCENTS := 24
 const MAX_ENEMY_BARS := 14
@@ -36,6 +38,8 @@ class EnemyBar:
 var camera: Camera2D
 var vignette: Vignette
 
+var _play_area: Control
+var _hero: Node2D
 var _accents: Array[Accent] = []
 var _enemy_bars: Array[EnemyBar] = []
 var _haptics := Haptics.new()
@@ -56,7 +60,9 @@ func configure_haptics(output: Callable, clock: Callable = Callable()) -> void:
 	_haptics.set_suspended(_suspended or _backgrounded)
 
 
-func bind_hud(control: Control) -> void:
+func bind_hud(control: Control, hero: Node2D = null) -> void:
+	_play_area = control.get_node_or_null("%MovementArea")
+	_hero = hero
 	vignette = Vignette.new()
 	vignette.name = "DamageVignette"
 	control.add_child(vignette)
@@ -138,7 +144,9 @@ func _add_actor_accent(actor: Node2D, amount: int, style: StringName, tint: Colo
 			item.position = to_local(where)
 			queue_redraw()
 			return
-	_append(where, actor.global_position, tint, amount, actor_id, style)
+	var body := Silhouette.bounds(actor)
+	var anchor := Vector2(body.get_center().x, body.position.y) if body.has_area() else actor.global_position
+	_append(where, anchor, tint, amount, actor_id, style)
 
 
 func sparkle(position_in_world: Vector2, gold := false) -> void:
@@ -163,10 +171,24 @@ func clear_shake() -> void:
 		camera.offset = Vector2.ZERO
 
 
+func _priority(style: StringName) -> int:
+	match style:
+		&"sparkle": return 0
+		&"damage": return 1
+		_: return 2
+
+
 func _append(position_in_world: Vector2, number_origin: Vector2, color: Color, amount: int,
 		owner_id: int, style: StringName) -> void:
 	if _accents.size() == MAX_ACCENTS:
-		_accents.pop_front()
+		# Prefer the oldest item of the lowest priority, even during burst pickups.
+		var oldest := 0
+		for index in range(1, _accents.size()):
+			if _priority(_accents[index].style) < _priority(_accents[oldest].style):
+				oldest = index
+		if _priority(_accents[oldest].style) > _priority(style):
+			return
+		_accents.remove_at(oldest)
 	var item := Accent.new()
 	item.position = to_local(position_in_world)
 	item.number_origin = to_local(number_origin)
@@ -223,6 +245,58 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 
+func _label_viewport() -> Rect2:
+	var area := _play_area.get_global_rect() if is_instance_valid(_play_area) else get_viewport_rect()
+	if not area.has_area():
+		area = get_viewport_rect()
+	return get_global_transform_with_canvas().affine_inverse() * area.grow(-5.0)
+
+
+func _layout_labels() -> Array[Dictionary]:
+	var labels: Array[Dictionary] = []
+	if not Comfort.damage_numbers or Comfort.reduced_effects:
+		return labels
+	if not _accents.any(func(item): return item.amount > 0):
+		return labels
+	var area := _label_viewport()
+	var local := global_transform.affine_inverse()
+	var hero := local * Silhouette.bounds(_hero)
+	var occupied: Array[Rect2] = [hero]
+	for actor: Node2D in get_tree().get_nodes_in_group(Silhouette.BODY_GROUP):
+		if actor != _hero:
+			occupied.append(local * Silhouette.bounds(actor))
+	var font := ThemeDB.fallback_font
+	for priority in [2, 1]:
+		for item in _accents:
+			if item.amount <= 0 or _priority(item.style) != priority:
+				continue
+			var origin := item.number_origin
+			if priority == 2 and hero.has_area():
+				origin = Vector2(hero.get_center().x, hero.position.y)
+			if not area.grow(45.0).has_point(origin):
+				continue
+			var prefix := "+" if item.style == &"heal" else ("−" if item.style == &"injury" else "")
+			var caption := prefix + str(item.amount)
+			var size := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE).ceil() + Vector2(8, 4)
+			var top := origin - Vector2(size.x * 0.5, size.y + 10.0 + 28.0 * item.age / LIFETIME)
+			for offset in [Vector2.ZERO, Vector2.UP, Vector2.LEFT, Vector2.RIGHT,
+					Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(-2, -1), Vector2(2, -1)]:
+				var rect := Rect2((top + offset * size).clamp(area.position, area.end - size), size)
+				if _blocked(rect, occupied):
+					continue
+				occupied.append(rect)
+				labels.append({"rect": rect, "caption": caption, "item": item})
+				break
+	return labels
+
+
+func _blocked(rect: Rect2, occupied: Array[Rect2]) -> bool:
+	for area in occupied:
+		if rect.intersects(area):
+			return true
+	return false
+
+
 func _draw() -> void:
 	for bar in _enemy_bars:
 		if is_instance_valid(bar.actor) and bar.health.is_alive():
@@ -231,24 +305,29 @@ func _draw() -> void:
 	for item in _accents:
 		var progress := item.age / LIFETIME
 		var fade := 1.0 - progress * progress
-		if Comfort.damage_numbers and item.amount > 0:
-			var prefix := "+" if item.style == &"heal" else ("−" if item.style == &"injury" else "")
-			var caption := prefix + str(item.amount)
-			var at := item.number_origin + Vector2(-font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x * 0.5,
-				-54.0 - 28.0 * progress)
-			draw_string_outline(font, at, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, 4, Color(INK, fade))
-			draw_string(font, at, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(item.color, fade))
 		var radius := 9.0 + 24.0 * progress
 		if progress < 0.58:
 			for ray in range(5):
 				var direction := Vector2.from_angle(ray * TAU / 5.0 + 0.48)
 				var point := item.position + direction * radius
 				draw_line(point, point + direction * 4.0, Color(item.color, fade * (1.0 - progress)), 2.0, true)
+	for label in _layout_labels():
+		var item: Accent = label.item
+		var at: Vector2 = label.rect.position + Vector2(4, 2 + font.get_ascent(LABEL_SIZE))
+		var fade := 1.0 - pow(item.age / LIFETIME, 2)
+		draw_string_outline(font, at, label.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, 4, Color(INK, fade))
+		draw_string(font, at, label.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, Color(item.color, fade))
 
 
 func _draw_bar(bar: EnemyBar) -> void:
 	var width := 42.0 if bar.elite else 32.0
-	var top := to_local(bar.actor.global_position) + Vector2(-width * 0.5, -112.0 if bar.elite else -86.0)
+	var body := global_transform.affine_inverse() * Silhouette.bounds(bar.actor)
+	if not body.has_area():
+		return
+	var top := Vector2(body.get_center().x - width * 0.5, body.position.y - (31.0 if bar.elite else 8.0))
+	var hero := global_transform.affine_inverse() * Silhouette.bounds(_hero)
+	if hero.intersects(Rect2(top, Vector2(width, 5.0))):
+		return
 	var fade := minf(1.0, bar.remaining * 4.0)
 	draw_rect(Rect2(top, Vector2(width, 5.0)), Color(INK, fade))
 	var occupied := (width - 2.0) * float(bar.health.current) / float(bar.health.maximum)

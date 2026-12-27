@@ -62,6 +62,8 @@ func _check_pause() -> void:
 	var time := _elapsed()
 	await _ticks(12)
 	_check(paused and _elapsed() == time, "Pause freezes the survival clock")
+	var loadout := _arena.find_child("RunLoadout", true, false) as Label
+	_check(loadout != null and loadout.text.contains("Arcane Bolt"), "Pause shows the current loadout")
 	_press(_button(_arena, "Resume"))
 	await _ticks(5)
 	_check(not paused and _elapsed() > time, "Resume restores the active-play clock")
@@ -80,6 +82,11 @@ func _check_pause() -> void:
 	time = _elapsed()
 	await _ticks(10)
 	_check(picker.visible and paused and _elapsed() == time, "A level-up choice freezes the survival clock")
+	_check(picker.get_node("%UpgradeSubtitle").text.contains("1/6"), "Level up reports occupied skill slots")
+	var bolt := load("res://data/abilities/arcane_bolt.tres")
+	_check(bolt.has_method("describe_upgrade") and bolt.call("describe_upgrade", 2).contains("0 → 3")
+		and bolt.call("describe_upgrade", 1) == bolt.call("describe_rank", 1),
+		"Upgrade previews compare adjacent ranks while a first unlock keeps its own description")
 	_press(_button(picker, "Choice1"))
 	await _settle()
 	await _settle()
@@ -132,6 +139,13 @@ func _check_win_and_retry() -> void:
 	_check(_phase() == 2 and _boss() == boss and boss.is_in_group(&"combat_enemies")
 		and int(boss.get("phase")) == 1 and _caption("%WaveCaption").text == "BOSS BATTLE",
 		"The same Boss enters phase one with a dedicated HUD")
+	var body := boss.get_node("Visual/Body") as Sprite2D
+	var play_area := _arena.get_node("%HUD/%MovementArea") as Control
+	_check(play_area.get_global_rect().encloses(body.get_global_transform_with_canvas() * body.get_rect()),
+		"The incoming Boss is fully visible below its health bar")
+	_timeline.call("advance", 1.0)
+	await _ticks(2)
+	_check(_caption("%TimerCaption").text.ends_with("00:01"), "The Boss clock counts active fight time")
 	await _capture("boss-fight")
 
 	var health := boss.get_node("Health")
@@ -176,7 +190,10 @@ func _check_terminal_states() -> void:
 			await _ticks(3)
 			_boss().get_node("Health").call("damage", 1000)
 		_check(_phase() == phase_to_test, "The test reaches the requested run phase")
-		_hero.get_node("Health").call("damage", 1000)
+		_hero.get_node("Health").call("damage", 1000, {"category": &"hazard"} if phase_to_test == 0 else {})
+		if phase_to_test == 0:
+			_check(_arena.get_node("%GameOverMessage").text.contains("Resonance Crystal"),
+				"A lethal crystal pulse is identified on the results screen")
 		await _ticks(40)
 		var defeat := _arena.get_node("%GameOverPanel") as Control
 		var victory := _arena.get_node("%VictoryPanel") as Control

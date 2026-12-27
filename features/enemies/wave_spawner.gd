@@ -25,6 +25,7 @@ var max_active: int = 12
 @export_range(40.0, 400.0, 1.0) var minimum_spawn_distance: float = 135.0
 @export var spawn_seed: int = 0
 var difficulty: DifficultyDefinition
+var play_area: Control
 
 var _wave: WaveDefinition
 var _player: Player
@@ -32,6 +33,7 @@ var _entities: Node2D
 var _spawn_bounds := Rect2()
 var _time_until_spawn := 0.0
 var _random := RandomNumberGenerator.new()
+var _placement_random := RandomNumberGenerator.new()
 var _active: Array[EnemyActor] = []
 var _clearance := CircleShape2D.new()
 var _query := PhysicsShapeQueryParameters2D.new()
@@ -121,11 +123,17 @@ func start(player: Player, entities: Node2D, spawn_bounds: Rect2) -> void:
 	_entities = entities
 	set_spawn_bounds(spawn_bounds)
 	_time_until_spawn = 0.0
-	if spawn_seed == 0:
+	seed_spawns(spawn_seed)
+	set_physics_process(_wave != null)
+
+
+func seed_spawns(value: int) -> void:
+	if value == 0:
 		_random.randomize()
 	else:
-		_random.seed = spawn_seed
-	set_physics_process(_wave != null)
+		_random.seed = value
+	# Different screens need different numbers of placement attempts. Keep wave rolls independent.
+	_placement_random.seed = hash(["placement", _random.seed])
 
 
 func set_spawn_bounds(bounds: Rect2) -> void:
@@ -282,7 +290,9 @@ func _find_spawn_position(clearance_radius: float) -> Vector2:
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
 	var nearby := bounds.intersection(view.grow(VIEW_SPAWN_MARGIN))
 	var visible_footprint := view.grow(radius)
+	var safe := get_canvas_transform().affine_inverse() * play_area.get_global_rect() if is_instance_valid(play_area) else view
 	var seek_offscreen := nearby.has_area() and not visible_footprint.encloses(nearby)
+	var hero := Silhouette.bounds(_player).expand(_player.global_position)
 	var valid_visible_fallback := Vector2.INF
 	var space := get_world_2d().direct_space_state
 	var minimum_distance_squared := minimum_spawn_distance * minimum_spawn_distance
@@ -291,10 +301,15 @@ func _find_spawn_position(clearance_radius: float) -> Vector2:
 	for attempt in PLACEMENT_ATTEMPTS:
 		var search := nearby if nearby.has_area() and attempt < LOCAL_ATTEMPTS else bounds
 		var candidate := Vector2(
-			_random.randf_range(search.position.x, search.end.x),
-			_random.randf_range(search.position.y, search.end.y)
+			_placement_random.randf_range(search.position.x, search.end.x),
+			_placement_random.randf_range(search.position.y, search.end.y)
 		)
-		if _player.global_position.distance_squared_to(candidate) < minimum_distance_squared:
+		# A spawn measured only from the feet could touch a tall hero's head immediately.
+		var nearest := candidate.clamp(hero.position, hero.end)
+		if nearest.distance_squared_to(candidate) < minimum_distance_squared:
+			continue
+		# Keep the body above the feet clear of the HUD. Fully offscreen approaches are valid.
+		if safe.has_area() and visible_footprint.has_point(candidate) and candidate.y < safe.position.y + radius * 2.0:
 			continue
 		_query.transform = Transform2D(0.0, candidate)
 		if not space.intersect_shape(_query, 1).is_empty():
